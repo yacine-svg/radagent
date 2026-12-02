@@ -6,6 +6,8 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 import agents.graph as G  # noqa: E402
 
+APP = str(__import__("pathlib").Path(__file__).resolve().parent.parent / "app" / "streamlit_app.py")
+
 DEMO = {"agreement": "Agreement — cardiomegaly + CHF history",
         "conflict": "Conflict — warning (image 0.86, text says no)",
         "abstain": "Conflict — abstention (image 0.75, text says no)"}
@@ -20,14 +22,14 @@ def fake_agents_template_report(monkeypatch):
 
 
 def test_empty_page_renders():
-    at = AppTest.from_file("app/streamlit_app.py", default_timeout=60).run()
+    at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
     assert any("How it works" in m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("case", list(DEMO))
 def test_demo_case_end_to_end(case):
-    at = AppTest.from_file("app/streamlit_app.py", default_timeout=120).run()
+    at = AppTest.from_file(APP, default_timeout=120).run()
     at.selectbox(key="demo").set_value(DEMO[case]).run()
     assert at.text_area(key="text").value == G.example_inputs(case)["text"]
     at.button[0].click().run()
