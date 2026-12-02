@@ -48,8 +48,9 @@ def build_template_report(state: dict) -> tuple[str, list[str]]:
         ref = _first_ref(by_class, label)
         if ref and ref["pmid"] not in cited:
             cited.append(ref["pmid"])
-            year = f", {ref['year']}" if ref.get("year") else ""
-            refs_lines.append(f"- PMID: {ref['pmid']} — {ref['title']} ({ref.get('journal', '')}{year}) [{label}]")
+            source = ", ".join(str(x) for x in (ref.get("journal"), ref.get("year")) if x)   # skip empty parts
+            refs_lines.append(f"- PMID: {ref['pmid']} — {ref['title']}" + (f" ({source})" if source else "")
+                              + f" [{label}]")
 
     # Résumé
     if state["decision"] == "abstain":
@@ -80,7 +81,7 @@ def build_template_report(state: dict) -> tuple[str, list[str]]:
     else:
         ents = [f"- {e['text']} ({ENTITY_TYPES_FR[e['type']]}{', nié' if e['negated'] else ''})" for e in text["entities"]]
         clinical = (f"Texte analysé : « {text['analyzed_text']} »\n" + ("\n".join(ents) if ents else "- aucune entité extraite")
-                    + ("\nL'historique du patient a été ajouté au texte." if text["history_used"] else ""))
+                    + ("\n\nL'historique du patient a été ajouté au texte." if text["history_used"] else ""))
 
     # Points de vigilance
     vig = [f"- {r['message']}" for r in reasons if r["severity"] in ("abstain", "warning")]

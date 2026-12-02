@@ -106,3 +106,11 @@ def test_evidence_gives_french_names_from_the_notes():
     ev = E.evidence(G.run_sequential(G.example_inputs("conflict")))
     assert ev["names_fr"]["Effusion"] == "Épanchement pleural"
     assert set(ev["names_fr"]) == {f["label"] for f in ev["findings"]}
+
+
+def test_template_reference_without_journal_has_no_empty_parentheses():
+    final = G.run_sequential(G.example_inputs("agreement"))
+    final["knowledge"]["by_class"]["Cardiomegaly"]["refs"][0]["journal"] = ""
+    report, _ = E.build_template_report(final)
+    line = next(l for l in report.splitlines() if l.startswith("- PMID: 90000001"))
+    assert "(, " not in line and "(2024)" in line
