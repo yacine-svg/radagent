@@ -114,3 +114,24 @@ def test_template_reference_without_journal_has_no_empty_parentheses():
     report, _ = E.build_template_report(final)
     line = next(l for l in report.splitlines() if l.startswith("- PMID: 90000001"))
     assert "(, " not in line and "(2024)" in line
+
+
+# ------------------------------------------------------------------ UI v2 helpers
+def test_decision_view_tones_for_the_three_demos():
+    from app.render import decision_view
+    tones = {c: decision_view(G.run_sequential(G.example_inputs(c)))[0] for c in ("agreement", "conflict", "abstain")}
+    assert tones == {"agreement": "ok", "conflict": "warn", "abstain": "stop"}
+
+
+def test_finding_card_shows_threshold_marker_and_text_signal():
+    from app.render import finding_card_html
+    f = next(x for x in G.run_sequential(G.example_inputs("conflict"))["fused"]["findings"] if x["conflict"])
+    card = finding_card_html(f, "Cardiomegaly")
+    assert f"left:calc({f['threshold'] * 100:.1f}% - 1px)" in card
+    assert "text contradicts" in card and "⚠ conflict" in card
+
+
+def test_trace_html_escapes_messages():
+    from app.render import trace_html
+    out = trace_html([{"node": "router", "message": "<script>x</script>", "duration_ms": 3, "tool": None}])
+    assert "<script>" not in out and "&lt;script&gt;" in out

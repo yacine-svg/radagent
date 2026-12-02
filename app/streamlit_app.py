@@ -22,20 +22,24 @@ except ImportError:
     pass
 
 import agents.graph as G                          # noqa: E402
-from app.render import (cited_refs, decision_banner, finding_label, highlight_html,  # noqa: E402
-                        report_for_display, trace_line)
+from app.render import (CSS, decision_html, finding_card_html, header_html,  # noqa: E402
+                        highlight_html, patient_html, pubmed_url, report_for_display, steps_html,
+                        trace_html, trace_line)
 from contracts import CONTRACT_VERSION, DISCLAIMER, FinalState  # noqa: E402
+from servers.knowledge import clinical_name       # noqa: E402
 from servers.patients import list_patient_ids    # noqa: E402
 
 HAS_LANGGRAPH = importlib.util.find_spec("langgraph") is not None
-DEMOS = {"— none —": None, "Agreement (cardiomegaly + CHF history)": "agreement",
-         "Conflict, warning (image: cardiomegaly 0.86, text: no cardiomegaly)": "conflict",
-         "Conflict, abstention (image: cardiomegaly 0.75, text: no cardiomegaly)": "abstain"}
+IMAGE_IS_REAL = G.PARALLEL[0][1].__module__.endswith("real_agents")
+DEMOS = {"— none —": None, "Agreement — cardiomegaly + CHF history": "agreement",
+         "Conflict — warning (image 0.86, text says no)": "conflict",
+         "Conflict — abstention (image 0.75, text says no)": "abstain"}
+IMG_WIDTH = 470
 
 st.set_page_config(page_title="RadAgent", page_icon="🩻", layout="wide")
-st.title("🩻 RadAgent")
-st.caption("Agentic decision support for chest X-ray analysis — image model + clinical text + MCP evidence")
-st.info(f"**{DISCLAIMER}**")
+st.markdown(CSS, unsafe_allow_html=True)
+st.markdown(header_html("DenseNet-121 fine-tuned on Indiana" if IMAGE_IS_REAL else "demo image agent",
+                        CONTRACT_VERSION, DISCLAIMER), unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ sidebar: inputs
@@ -48,20 +52,22 @@ def load_demo():
 
 
 with st.sidebar:
-    st.header("Case")
-    st.selectbox("Demo case", list(DEMOS), key="demo", on_change=load_demo)
-    upload = st.file_uploader("Chest X-ray (PNG/JPG)", type=["png", "jpg", "jpeg"])
-    st.text_area("Clinical text (indication / history)", key="text", height=110,
+    st.subheader("New case")
+    st.selectbox("Demo case", list(DEMOS), key="demo", on_change=load_demo,
+                 help="Validation images with a prepared clinical text. Or upload your own X-ray below.")
+    upload = st.file_uploader("Chest X-ray (frontal, PNG/JPG)", type=["png", "jpg", "jpeg"])
+    st.text_area("Clinical text (indication / history)", key="text", height=100,
                  placeholder="e.g. 62-year-old woman, shortness of breath, history of CHF")
     st.selectbox("Patient (synthetic, optional)", ["—", *list_patient_ids()], key="patient")
     run_clicked = st.button("Analyse", type="primary")
 
     with st.expander("Settings"):
         transport = st.radio("MCP transport", ["In-process (fast)", "stdio subprocesses"],
-                             help="Same MCP servers and protocol. In-process keeps the image model loaded between cases.")
+                             help="Same MCP servers and protocol. In-process keeps the image model loaded "
+                                  "between cases; stdio starts each server as its own process.")
         explainer_mode = st.radio("Report writer", ["LLM (Groq), template fallback", "Template only"],
                                   disabled=not os.environ.get("GROQ_API_KEY"),
-                                  help="Needs GROQ_API_KEY in .env")
+                                  help="Needs GROQ_API_KEY (.env locally, Secrets on Streamlit Cloud)")
         st.caption("Agents: " + ", ".join(
             f"{n.replace('_agent', '')} = {'fake' if fn.__module__.endswith('fake_agents') else 'real'}"
             for n, fn in G.PARALLEL))
@@ -84,7 +90,7 @@ def image_for_run() -> str | None:
 if run_clicked:
     image_path = image_for_run()
     if image_path is None:
-        st.warning("Upload an X-ray or choose a demo case first.")
+        st.warning("Choose a demo case or upload an X-ray first (wait until the upload has finished).")
         st.stop()
     case = DEMOS[st.session_state.demo]
     inputs = {"case_id": G.example_inputs(case)["case_id"] if case and upload is None else None,
@@ -107,82 +113,121 @@ if run_clicked:
     st.session_state.final = final
 
 
-# ------------------------------------------------------------------ results
+# ------------------------------------------------------------------ empty state
 final = st.session_state.get("final")
 if not final:
-    st.markdown("Choose a **demo case** or upload an X-ray, add the clinical text, then click **Analyse**.")
+    st.markdown("#### How it works")
+    st.markdown(steps_html(), unsafe_allow_html=True)
+    st.info("Pick a **demo case** in the left panel (or upload a frontal chest X-ray), then click **Analyse**.")
+    st.markdown(f'<div class="ra-foot">{DISCLAIMER} · MSc prototype, Thème 3</div>', unsafe_allow_html=True)
     st.stop()
 
-kind, message = decision_banner(final)
-getattr(st, kind)(f"**{message}**")
+
+# ------------------------------------------------------------------ results
+st.markdown(decision_html(final), unsafe_allow_html=True)
 for r in final["reasons"]:
-    {"abstain": st.error, "warning": st.warning, "info": st.caption}[r["severity"]](f"{r['code']}: {r['message']}")
+    if r["severity"] in ("abstain", "warning"):
+        st.caption(f"**{r['code']}** — {r['message']}")
 
-left, right = st.columns(2, gap="large")
-with left:
-    st.subheader("Image")
-    img = final["image_result"]
-    heatmaps = {k: v for k, v in img.get("heatmaps", {}).items() if Path(v).exists()}
-    shown = final["image_path"]
-    if heatmaps and st.toggle("Show Grad-CAM", value=True):
-        label = st.selectbox("Heatmap for", list(heatmaps)) if len(heatmaps) > 1 else next(iter(heatmaps))
-        shown = heatmaps[label]
-        st.caption(f"Grad-CAM: regions that raised the **{label}** score. A clue, not a proof.")
-    if Path(shown).exists():
-        st.image(shown)
+tab_analysis, tab_report, tab_evidence, tab_trace = st.tabs(
+    ["Analysis", "Report", f"Evidence ({len(final['citations'])} cited)", "Agent trace"])
+
+with tab_analysis:
+    left, right = st.columns([5, 6], gap="large")
+    with left:
+        img = final["image_result"]
+        heatmaps = {k: v for k, v in img.get("heatmaps", {}).items() if Path(v).exists()}
+        views = {"X-ray": final["image_path"]} | {f"Grad-CAM · {clinical_name(k)}": v for k, v in heatmaps.items()}
+        default = 1 if len(views) > 1 else 0
+        view = st.radio("View", list(views), index=default, horizontal=True, label_visibility="collapsed")
+        shown = views[view]
+        if Path(shown).exists():
+            st.image(shown, width=IMG_WIDTH)
+        else:
+            st.info(f"Image file not available here: `{shown}`")
+        st.caption("Grad-CAM shows the regions that raised the score. A clue, not a proof."
+                   if view.startswith("Grad-CAM") else "Original image as given to the model (frontal view).")
+        if img.get("error"):
+            st.error(f"Image analysis failed: {img['error']}")
+
+    with right:
+        st.markdown("##### Findings")
+        if final.get("fused"):
+            cards = sorted(final["fused"]["findings"], key=lambda f: (not f["above_threshold"], -f["p_fused"]))
+            st.markdown("".join(finding_card_html(f, clinical_name(f["label"])) for f in cards),
+                        unsafe_allow_html=True)
+            st.caption(f"Combined probability = image evidence shifted by the clinical text (β = {final['fused']['beta']}). "
+                       "The black tick on each bar is that condition's decision threshold.")
+        else:
+            st.info("No image result, so nothing to combine.")
+
+        st.markdown("##### Clinical text")
+        tr = final["text_result"]
+        with st.container(border=True):
+            if tr.get("error"):
+                st.warning(f"Text analysis failed: {tr['error']}")
+            elif tr["analyzed_text"]:
+                st.markdown(highlight_html(tr["analyzed_text"], tr["entities"]), unsafe_allow_html=True)
+                st.caption("🟨 symptom · 🟦 history · 🟪 finding · ~~struck~~ = negated"
+                           + (" · patient history added" if tr["history_used"] else ""))
+            else:
+                st.caption("No clinical text given: image evidence only.")
+            st.markdown(patient_html(final.get("patient")), unsafe_allow_html=True)
+
+with tab_report:
+    with st.container(border=True):
+        st.markdown(report_for_display(final["report_md"]))
+    how = next((e["message"] for e in final["trace"] if e["node"] == "explainer"), "")
+    st.caption(how)
+    st.download_button("Download report (.md)", final["report_md"], file_name=f"{final['case_id']}_report.md",
+                       mime="text/markdown")
+
+with tab_evidence:
+    by_class = final["knowledge"].get("by_class", {})
+    if final["knowledge"].get("error"):
+        st.warning(f"Knowledge server problem: {final['knowledge']['error']}")
+    fused = {f["label"]: f for f in (final.get("fused") or {}).get("findings", [])}
+    relevant = [c for c, f in fused.items() if f["above_threshold"] or f["conflict"]]
+    others = [c for c in by_class if c not in relevant]
+    cited = set(final.get("citations", []))
+
+    def evidence_block(label: str):
+        k = by_class[label]
+        with st.container(border=True):
+            code = k["icd10"].get("code")
+            st.markdown(f"**{clinical_name(label)}**" + (f" · ICD-10 `{code}` {k['icd10'].get('label') or ''}" if code else ""))
+            if k.get("guideline"):
+                st.markdown(f"> {k['guideline']['text']}")
+                st.caption(f"Guideline note · [source]({k['guideline']['source']})")
+            for r in k["refs"]:
+                tag = " · **cited in the report**" if r["pmid"] in cited else ""
+                meta = ", ".join(x for x in (r.get("journal"), r.get("year")) if x)
+                st.markdown(f"- [PMID {r['pmid']}]({pubmed_url(r['pmid'])}) — {r['title']}"
+                            + (f" *({meta})*" if meta else "") + tag)
+
+    if relevant:
+        st.caption("Conditions above threshold or in conflict:")
+        for label in relevant:
+            if label in by_class:
+                evidence_block(label)
     else:
-        st.info(f"Image file not available here: `{shown}`")
-    if img.get("error"):
-        st.error(f"Image analysis failed: {img['error']}")
+        st.caption("No condition above threshold: evidence for every condition is below.")
+    if others:
+        with st.expander(f"Other conditions ({len(others)})", expanded=not relevant):
+            for label in others:
+                evidence_block(label)
 
-with right:
-    st.subheader("Findings")
-    if final.get("fused"):
-        for f in final["fused"]["findings"]:
-            st.progress(f["p_fused"], text=finding_label(f))
-        st.caption(f"Combined = image evidence shifted by the clinical text (β = {final['fused']['beta']}). "
-                   "✔ above the decision threshold · ⚠ image and text disagree")
-    else:
-        st.info("No image result, so nothing to combine.")
-
-    st.subheader("Clinical text")
-    tr = final["text_result"]
-    if tr.get("error"):
-        st.warning(f"Text analysis failed: {tr['error']}")
-    elif tr["analyzed_text"]:
-        st.markdown(highlight_html(tr["analyzed_text"], tr["entities"]), unsafe_allow_html=True)
-        st.caption("🟨 symptom · 🟦 history · 🟪 finding · ~~struck~~ = negated"
-                   + (" · patient history added" if tr["history_used"] else ""))
-    else:
-        st.caption("No clinical text given.")
-    if final.get("patient") and final["patient"].get("found"):
-        p = final["patient"]
-        st.caption(f"Patient {p['patient_id']} (synthetic): {p['age']} y, {p['sex']}, "
-                   f"{'smoker' if p['smoker'] else 'non-smoker'} — prior: {'; '.join(p['prior_studies']) or 'none'}")
-
-st.divider()
-st.subheader("Report")
-st.markdown(report_for_display(final["report_md"]))
-st.download_button("Download report (.md)", final["report_md"], file_name=f"{final['case_id']}_report.md",
-                   mime="text/markdown")
-
-with st.expander(f"References cited ({len(final['citations'])})"):
-    refs = cited_refs(final)
-    for r in refs:
-        st.markdown(f"- [PMID {r['pmid']}]({r['url']}) — {r['title']} *({r['journal']}, {r['year']})* · {r['about']}")
-    if not refs:
-        st.caption("No references cited (offline and PubMed cache empty? run `python -m servers.warm_cache`).")
-
-with st.expander("Agent trace"):
-    for ev in final["trace"]:
-        st.markdown(trace_line(ev))
-
-with st.expander("Raw output (data contract)"):
+with tab_trace:
+    st.markdown(trace_html(final["trace"]), unsafe_allow_html=True)
+    total = sum(e["duration_ms"] for e in final["trace"])
+    st.caption(f"{len(final['trace'])} steps · {total} ms in total (image, text and knowledge agents run in parallel)")
     try:
         FinalState.model_validate(final)
         st.success(f"Output matches data contract v{CONTRACT_VERSION}")
     except Exception as e:                          # noqa: BLE001
         st.error(f"Contract violation: {e}")
-    st.json(json.loads(json.dumps(final, default=str)), expanded=False)
+    with st.expander("Raw output (JSON)"):
+        st.json(json.loads(json.dumps(final, default=str)), expanded=False)
 
-st.caption(DISCLAIMER)
+st.markdown(f'<div class="ra-foot">{DISCLAIMER} · MSc prototype, Thème 3 · '
+            f'<a href="https://github.com/yacine-svg/radagent">source</a></div>', unsafe_allow_html=True)

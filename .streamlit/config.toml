@@ -1,0 +1,11 @@
+# RadAgent app theme: clinical light (white + soft blue, readable on a projector)
+[theme]
+base = "light"
+primaryColor = "#0B5CAD"
+backgroundColor = "#F5F7FA"
+secondaryBackgroundColor = "#EAF0F7"
+textColor = "#0F172A"
+font = "sans serif"
+
+[server]
+maxUploadSize = 25
