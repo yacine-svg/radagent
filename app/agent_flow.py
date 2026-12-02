@@ -83,19 +83,19 @@ svg{width:100%;height:auto;display:block}
 <svg viewBox="0 0 1080 520" id="svg">
  <rect class="lane" x="508" y="58" width="164" height="388" rx="12"/><text class="lanet" x="590" y="78" text-anchor="middle">MCP SERVERS</text>
  <path class="edge" id="e-case-router" d="M127,260 L160,260"/>
- <path class="edge" id="e-router-image" d="M270,260 C292,260 293,120 315,120"/>
- <path class="edge" id="e-router-text" d="M270,260 L315,260"/>
- <path class="edge" id="e-router-knowledge" d="M270,260 C292,260 293,400 315,400"/>
- <path class="edge mcp" id="e-image-mcp" d="M465,104 L515,104"/>
- <path class="edge mcp" id="e-text-mcp" d="M465,244 L515,244"/>
- <path class="edge mcp" id="e-knowledge-mcp" d="M465,384 L515,384"/>
- <path class="edge" id="e-image-fusion" d="M465,136 L680,136 C700,136 695,260 715,260"/>
- <path class="edge" id="e-text-fusion" d="M465,276 L680,276 C700,276 695,260 715,260"/>
- <path class="edge" id="e-knowledge-fusion" d="M465,416 L680,416 C700,416 695,260 715,260"/>
- <path class="edge" id="e-fusion-critic" d="M825,260 L855,260"/>
+ <path class="edge" id="e-router-image" d="M270,260 C292,260 293,120 307,120"/>
+ <path class="edge" id="e-router-text" d="M270,260 L307,260"/>
+ <path class="edge" id="e-router-knowledge" d="M270,260 C292,260 293,400 307,400"/>
+ <path class="edge mcp" id="e-image-mcp" d="M473,104 L515,104"/>
+ <path class="edge mcp" id="e-text-mcp" d="M473,244 L515,244"/>
+ <path class="edge mcp" id="e-knowledge-mcp" d="M473,384 L515,384"/>
+ <path class="edge" id="e-image-fusion" d="M473,136 L680,136 C700,136 695,260 715,260"/>
+ <path class="edge" id="e-text-fusion" d="M473,276 L680,276 C700,276 695,260 715,260"/>
+ <path class="edge" id="e-knowledge-fusion" d="M473,416 L680,416 C700,416 695,260 715,260"/>
+ <path class="edge" id="e-fusion-critic" d="M825,260 L850,260"/>
  <path class="edge" id="e-critic-explainer" d="M910,288 L910,372"/>
  <path class="edge" id="e-critic-abstain" d="M910,232 L910,148"/>
- <path class="edge" id="e-abstain-explainer" d="M965,120 C1045,120 1045,400 965,400"/>
+ <path class="edge" id="e-abstain-explainer" d="M970,120 C1048,120 1048,400 970,400"/>
  <path class="edge mcp" id="e-explainer-llm" d="M910,428 L910,454"/>
  <g id="nodes"></g><g id="packets"></g>
 </svg>
@@ -107,13 +107,13 @@ const NS = "http://www.w3.org/2000/svg";
 const NODES = {
   case:{x:72,y:260,w:110,ic:"🗂️",t:"Case",s:"X-ray + text"},
   router:{x:215,y:260,w:110,ic:"🧭",t:"Router",s:"checks inputs"},
-  image:{x:390,y:120,w:150,ic:"🩻",t:"Image agent",s:"DenseNet-121"},
-  text:{x:390,y:260,w:150,ic:"📝",t:"Text agent",s:"clinical text + history"},
-  knowledge:{x:390,y:400,w:150,ic:"📚",t:"Knowledge agent",s:"ICD-10 · notes · PubMed"},
+  image:{x:390,y:120,w:166,ic:"🩻",t:"Image agent",s:"DenseNet-121"},
+  text:{x:390,y:260,w:166,ic:"📝",t:"Text agent",s:"clinical text + history"},
+  knowledge:{x:390,y:400,w:166,ic:"📚",t:"Knowledge agent",s:"ICD-10 · notes · PubMed"},
   fusion:{x:770,y:260,w:110,ic:"🔀",t:"Fusion",s:"log-odds"},
-  critic:{x:910,y:260,w:110,ic:"🛡️",t:"Critic",s:"may abstain"},
-  abstain:{x:910,y:120,w:110,ic:"✋",t:"Abstain",s:"refer to clinician"},
-  explainer:{x:910,y:400,w:110,ic:"🧾",t:"Explainer",s:"grounded report"},
+  critic:{x:910,y:260,w:120,ic:"🛡️",t:"Critic",s:"may abstain"},
+  abstain:{x:910,y:120,w:120,ic:"✋",t:"Abstain",s:"refer to clinician"},
+  explainer:{x:910,y:400,w:120,ic:"🧾",t:"Explainer",s:"grounded report"},
 };
 const CHIPS = {
   "image-mcp":{x:590,y:104,t:"vision-server"}, "text-mcp":{x:590,y:244,t:"patient-server"},
