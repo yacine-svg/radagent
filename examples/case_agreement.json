@@ -7,9 +7,7 @@
   "flags": {
     "has_text": true,
     "has_patient": true,
-    "errors": [
-      "image file not found: data/demo/agreement.png"
-    ]
+    "errors": []
   },
   "image_result": {
     "findings": [
@@ -249,7 +247,7 @@
   "trace": [
     {
       "node": "router",
-      "message": "Inputs: image + clinical text + patient id — warnings: image file not found: data/demo/agreement.png",
+      "message": "Inputs: image + clinical text + patient id",
       "duration_ms": 0,
       "tool": null
     },
