@@ -2,7 +2,7 @@
 
 Agentic decision-support system for chest X-ray analysis (CNN + NLP + MCP). MSc project, Thème 3: *Développement d'un système agentique d'aide à l'analyse d'images médicales*.
 
-> **Aide à l'analyse uniquement — ne constitue pas un diagnostic médical.**
+> **Decision support only — not a medical diagnosis.**
 > RadAgent is an experimental prototype, not an autonomous diagnostic system.
 
 ![Architecture](docs/radagent_architecture.png)

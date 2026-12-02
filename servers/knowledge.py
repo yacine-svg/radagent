@@ -130,6 +130,24 @@ STOP = set("a an and are as at be by can for from in into is it its may more of 
            "their this to up used when where which with without".split())
 
 
+def clinical_name(condition: str) -> str:
+    """Clinical (English) name of a class, from the '# Title' line of its guideline note (for the report)."""
+    try:
+        return _guideline_titles().get(label_slug(str(condition)).lower(), str(condition))
+    except Exception:                                     # noqa: BLE001
+        return str(condition)
+
+
+@lru_cache(maxsize=1)
+def _guideline_titles() -> dict[str, str]:
+    out = {}
+    for path in (DATA / "guidelines").glob("*.md"):
+        first = path.read_text(encoding="utf-8").splitlines()[:1]
+        if first and first[0].startswith("# "):
+            out[path.stem] = first[0][2:].strip()
+    return out
+
+
 def french_name(condition: str) -> str:
     """French clinical name of a class, from the 'fr:' line of its guideline note (for the report)."""
     try:

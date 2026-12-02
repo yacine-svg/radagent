@@ -24,9 +24,9 @@ def fake_client(content=None, error=None):
 
 
 def good_report(pmids, extra=""):
-    body = {h: "texte" for h in REPORT_SECTIONS}
-    body["## Références"] = "\n".join(f"- PMID: {p}" for p in pmids) + extra
-    body["## Avertissement"] = DISCLAIMER
+    body = {h: "text" for h in REPORT_SECTIONS}
+    body["## References"] = "\n".join(f"- PMID: {p}" for p in pmids) + extra
+    body["## Disclaimer"] = DISCLAIMER
     return "\n\n".join(f"{h}\n{body[h]}" for h in REPORT_SECTIONS)
 
 
@@ -54,18 +54,18 @@ def test_unknown_pmid_is_removed(monkeypatch):
 
 
 def test_pmid_format_is_normalised(monkeypatch):
-    final, _ = run_with(monkeypatch, fake_client(good_report([]).replace("## Références\n", "## Références\n- PMID 90000001\n")))
+    final, _ = run_with(monkeypatch, fake_client(good_report([]).replace("## References\n", "## References\n- PMID 90000001\n")))
     assert final["citations"] == ["90000001"]
 
 
 def test_missing_heading_falls_back_to_template(monkeypatch):
-    final, msg = run_with(monkeypatch, fake_client(good_report(["90000001"]).replace("## Points de vigilance", "## Notes")))
+    final, msg = run_with(monkeypatch, fake_client(good_report(["90000001"]).replace("## Points of attention", "## Notes")))
     assert "LLM fallback: GroundingError" in msg
 
 
 def test_disclaimer_is_enforced(monkeypatch):
-    final, _ = run_with(monkeypatch, fake_client(good_report([]).replace(DISCLAIMER, "Pas de souci.")))
-    assert final["report_md"].rstrip().endswith(DISCLAIMER) and "Pas de souci" not in final["report_md"]
+    final, _ = run_with(monkeypatch, fake_client(good_report([]).replace(DISCLAIMER, "No worries.")))
+    assert final["report_md"].rstrip().endswith(DISCLAIMER) and "No worries" not in final["report_md"]
 
 
 def test_llm_error_falls_back_to_template(monkeypatch):
@@ -99,13 +99,13 @@ def test_render_helpers_on_a_real_run():
 def test_report_for_display_shrinks_only_headings():
     final = G.run_sequential(G.example_inputs("conflict"))
     shown = report_for_display(final["report_md"])
-    assert "#### Résumé" in shown and "\n## " not in shown and DISCLAIMER in shown
+    assert "#### Summary" in shown and "\n## " not in shown and DISCLAIMER in shown
 
 
-def test_evidence_gives_french_names_from_the_notes():
+def test_evidence_gives_clinical_names_from_the_notes():
     ev = E.evidence(G.run_sequential(G.example_inputs("conflict")))
-    assert ev["names_fr"]["Effusion"] == "Épanchement pleural"
-    assert set(ev["names_fr"]) == {f["label"] for f in ev["findings"]}
+    assert ev["names"]["Effusion"] == "Pleural effusion"
+    assert set(ev["names"]) == {f["label"] for f in ev["findings"]}
 
 
 def test_template_reference_without_journal_has_no_empty_parentheses():

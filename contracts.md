@@ -1,6 +1,6 @@
 # RadAgent — Data contract v1.1
 
-Agreed on: Tue 24 Nov 2026 · v1.1 (proposed 2 Dec 2026): Nodule dropped (cut rule), `train` split, Platt calibration · Owners: Person A (Perception & ML) + Person B (Agentic & Platform)
+Agreed on: Tue 24 Nov 2026 · v1.1 (proposed 2 Dec 2026): Nodule dropped (cut rule), `train` split, Platt calibration, report in English · Owners: Person A (Perception & ML) + Person B (Agentic & Platform)
 
 This file is the human-readable version. **`contracts.py` is the executable version**: every rule written here is checked there, and `tests/test_contracts.py` proves it. If this file and `contracts.py` ever disagree, `contracts.py` wins. Fix this file.
 
@@ -213,12 +213,12 @@ The `abstain` node then runs (and appears in the trace), and the explainer still
 ## 10. Explainer → `state["report_md"]` + `state["citations"]`
 
 - Markdown in French with **these 6 headings, in this order**:
-  `## Résumé` · `## Observations image` · `## Éléments cliniques` · `## Points de vigilance` · `## Références` · `## Avertissement`
+  `## Summary` · `## Image findings` · `## Clinical context` · `## Points of attention` · `## References` · `## Disclaimer`
 - References are written as `PMID: 12345678`.
 - `citations` = exactly the set of PMIDs that appear in `report_md`, and each one must come from `knowledge` (no invented references).
-- The `## Avertissement` section contains this sentence **verbatim** (constant `DISCLAIMER`):
-  > Aide à l'analyse uniquement — ne constitue pas un diagnostic médical.
-- Only findings with `above_threshold = true` in `fused` are presented as "probable". Every conflict from `reasons` appears under *Points de vigilance*.
+- The `## Disclaimer` section contains this sentence **verbatim** (constant `DISCLAIMER`):
+  > Decision support only — not a medical diagnosis.
+- Only findings with `above_threshold = true` in `fused` are presented as "probable". Every conflict from `reasons` appears under *Points of attention*.
 
 ---
 

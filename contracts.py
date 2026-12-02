@@ -28,10 +28,10 @@ CONFLICT_LOW = 0.30           # image "clearly no"
 UNCERTAIN_BAND = (0.35, 0.65) # fused probability considered "unsure" (inclusive)
 PROB_DECIMALS = 4             # every probability is rounded to 4 decimals
 TOLERANCE = 1e-3              # allowed rounding difference in cross-checks
-DISCLAIMER = "Aide à l'analyse uniquement — ne constitue pas un diagnostic médical."
+DISCLAIMER = "Decision support only — not a medical diagnosis."
 PMID_PATTERN = re.compile(r"PMID:\s*(\d{1,9})")
-REPORT_SECTIONS = ["## Résumé", "## Observations image", "## Éléments cliniques",
-                   "## Points de vigilance", "## Références", "## Avertissement"]
+REPORT_SECTIONS = ["## Summary", "## Image findings", "## Clinical context",
+                   "## Points of attention", "## References", "## Disclaimer"]
 HISTORY_SEPARATOR = " | Patient history: "   # text agent: analyzed text = text + SEP + "; ".join(history)
 
 Prob = Annotated[float, Field(ge=0.0, le=1.0)]

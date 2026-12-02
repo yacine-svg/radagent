@@ -81,7 +81,7 @@ BROKEN = {
     "citation not in report": ("case_agreement", lambda o: o.update(citations=["90000001", "90000002"])),
     "no disclaimer": ("case_agreement", lambda o: o.update(report_md=o["report_md"].replace(DISCLAIMER, ""))),
     "missing report section": ("case_agreement", lambda o: o.update(
-        report_md=o["report_md"].replace("## Points de vigilance", "## Notes"))),
+        report_md=o["report_md"].replace("## Points of attention", "## Notes"))),
     "trace order": ("case_agreement", lambda o: o["trace"].reverse()),
     "history flag": ("case_conflict_warning", lambda o: o["text_result"].update(history_used=True)),
 }
