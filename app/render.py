@@ -72,8 +72,10 @@ CSS = """
 <style>
 :root { --ra-blue:#0B5CAD; --ra-ink:#0F172A; --ra-muted:#64748B; --ra-line:#E2E8F0;
         --ra-ok:#047857; --ra-warn:#B45309; --ra-stop:#B91C1C; --ra-soft:#F1F5F9; }
-.block-container { padding-top: 1.4rem; max-width: 1320px; }
-section[data-testid="stSidebar"] .stButton button { width: 100%; font-weight: 600; }
+.block-container { padding-top: 3.6rem; max-width: 1320px; }
+section[data-testid="stSidebar"] .stButton button, section[data-testid="stSidebar"] [data-testid="stButton"] button,
+section[data-testid="stSidebar"] button[kind="primary"], section[data-testid="stSidebar"] [data-testid^="stBaseButton-primary"]
+  { width: 100%; font-weight: 600; }
 .ra-header { display:flex; align-items:center; justify-content:space-between; gap:16px; background:#fff;
              border:1px solid var(--ra-line); border-radius:14px; padding:14px 20px; margin-bottom:16px; }
 .ra-brand { display:flex; align-items:center; gap:14px; }
@@ -151,13 +153,15 @@ def steps_html() -> str:
     return f'<div class="ra-steps">{cards}</div>'
 
 
-def decision_view(final: dict) -> tuple[str, str, str]:
+def decision_view(final: dict, names: dict | None = None) -> tuple[str, str, str]:
     """(tone, title, message) for the decision card. tone: ok | warn | stop | neutral."""
+    names = names or {}
     reasons = final.get("reasons", [])
     if final["decision"] == "abstain":
         return "stop", "No conclusion — referred for clinician review", \
             "The evidence is insufficient or contradictory, so the system declines to conclude."
-    positives = [f["label"] for f in (final.get("fused") or {}).get("findings", []) if f["above_threshold"]]
+    positives = [names.get(f["label"], f["label"]) for f in (final.get("fused") or {}).get("findings", [])
+                 if f["above_threshold"]]
     found = ", ".join(positives) if positives else "no finding above the decision thresholds"
     if any(r["severity"] == "warning" for r in reasons):
         return "warn", "Conclusion with a warning", f"Probable: {found}. Read the points of attention."
@@ -166,10 +170,13 @@ def decision_view(final: dict) -> tuple[str, str, str]:
     return "neutral", "Nothing flagged", "No finding above the decision thresholds."
 
 
-def decision_html(final: dict) -> str:
-    tone, title, message = decision_view(final)
-    chips = "".join(f'<span class="ra-chip {"stop" if r["severity"] == "abstain" else r["severity"].replace("info", "")}">'
-                    f'{html.escape(r["code"])}</span>' for r in final.get("reasons", []))
+CHIP_FOR_SEVERITY = {"abstain": "stop", "warning": "warn", "info": ""}
+
+
+def decision_html(final: dict, names: dict | None = None) -> str:
+    tone, title, message = decision_view(final, names)
+    chips = "".join(f'<span class="ra-chip {CHIP_FOR_SEVERITY.get(r["severity"], "")}">{html.escape(r["code"])}</span>'
+                    for r in final.get("reasons", []))
     chips = f'<div class="ra-reasons">{chips}</div>' if chips else ""
     return (f'<div class="ra-decision {tone}"><div class="t">{html.escape(title)}</div>'
             f'<div class="m">{html.escape(message)}</div>{chips}</div>')

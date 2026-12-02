@@ -124,7 +124,8 @@ if not final:
 
 
 # ------------------------------------------------------------------ results
-st.markdown(decision_html(final), unsafe_allow_html=True)
+NAMES = {f['label']: clinical_name(f['label']) for f in (final.get('fused') or {}).get('findings', [])}
+st.markdown(decision_html(final, NAMES), unsafe_allow_html=True)
 for r in final["reasons"]:
     if r["severity"] in ("abstain", "warning"):
         st.caption(f"**{r['code']}** — {r['message']}")
