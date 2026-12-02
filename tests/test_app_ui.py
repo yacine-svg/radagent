@@ -35,5 +35,5 @@ def test_demo_case_end_to_end(case):
     at.button[0].click().run()
     assert not at.exception
     assert any(TITLE[case] in m.value for m in at.markdown)
-    assert len(at.tabs) == 4
+    assert len(at.tabs) == 5
     assert any("matches data contract" in s.value for s in at.success)

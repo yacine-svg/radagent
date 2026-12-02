@@ -135,3 +135,18 @@ def test_trace_html_escapes_messages():
     from app.render import trace_html
     out = trace_html([{"node": "router", "message": "<script>x</script>", "duration_ms": 3, "tool": None}])
     assert "<script>" not in out and "&lt;script&gt;" in out
+
+
+# ------------------------------------------------------------------ agent-flow animation
+def test_flow_data_reflects_the_run():
+    from app.agent_flow import flow_data
+    d = flow_data(G.run_sequential(G.example_inputs("abstain")))
+    assert d["critic"]["decision"] == "abstain" and d["critic"]["blocking"] == ["uncertain_conflict"]
+    assert d["fusion"]["conflicts"] == 1 and d["image"]["n"] == 4 and d["text"]["patient"] == "P999"
+    assert d["text"]["patient_found"] is False and "abstain" in d["events"]
+
+
+def test_flow_html_embeds_data_safely():
+    from app.agent_flow import flow_html
+    page = flow_html({"x": "</script><script>alert(1)</script>"})
+    assert page.count("</script>") == 1 and "__DATA__" not in page

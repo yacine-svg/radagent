@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)                                    # all contract paths are relative to the repo root
 
 import streamlit as st                            # noqa: E402
+import streamlit.components.v1 as components      # noqa: E402
 
 try:
     from dotenv import load_dotenv                # GROQ_API_KEY / GROQ_MODEL for the LLM explainer
@@ -22,6 +23,7 @@ except ImportError:
     pass
 
 import agents.graph as G                          # noqa: E402
+from app.agent_flow import flow_data, flow_html   # noqa: E402
 from app.render import (CSS, decision_html, finding_card_html, header_html,  # noqa: E402
                         highlight_html, patient_html, pubmed_url, report_for_display, steps_html,
                         trace_html, trace_line)
@@ -130,8 +132,13 @@ for r in final["reasons"]:
     if r["severity"] in ("abstain", "warning"):
         st.caption(f"**{r['code']}** — {r['message']}")
 
-tab_analysis, tab_report, tab_evidence, tab_trace = st.tabs(
-    ["Analysis", "Report", f"Evidence ({len(final['citations'])} cited)", "Agent trace"])
+tab_flow, tab_analysis, tab_report, tab_evidence, tab_trace = st.tabs(
+    ["▶ Agent flow", "Analysis", "Report", f"Evidence ({len(final['citations'])} cited)", "Agent trace"])
+
+with tab_flow:
+    components.html(flow_html(flow_data(final, NAMES)), height=590)
+    st.caption("A replay of this run: every label, count and message comes from the run's own output. "
+               "Then open **Analysis** for the X-ray, Grad-CAM and probabilities.")
 
 with tab_analysis:
     left, right = st.columns([5, 6], gap="large")
