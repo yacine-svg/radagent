@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ml.labels import CLASSES
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 
 # ---------------------------------------------------------------- constants
 CONFLICT_HIGH = 0.70          # image "clearly yes"
@@ -308,7 +308,7 @@ class TraceEvent(Strict):
 # ---------------------------------------------------------------- 9. final state
 class FinalState(Strict):
     """Everything the graph returns. The UI renders only from this."""
-    contract_version: Literal["1.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.1"] = CONTRACT_VERSION
     case_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     image_path: str
     text: str = ""

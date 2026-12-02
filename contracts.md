@@ -1,6 +1,6 @@
-# RadAgent — Data contract v1.0
+# RadAgent — Data contract v1.1
 
-Agreed on: Tue 24 Nov 2026 · Owners: Person A (Perception & ML) + Person B (Agentic & Platform)
+Agreed on: Tue 24 Nov 2026 · v1.1 (proposed 2 Dec 2026): Nodule dropped (cut rule), `train` split, Platt calibration · Owners: Person A (Perception & ML) + Person B (Agentic & Platform)
 
 This file is the human-readable version. **`contracts.py` is the executable version**: every rule written here is checked there, and `tests/test_contracts.py` proves it. If this file and `contracts.py` ever disagree, `contracts.py` wins. Fix this file.
 
@@ -17,7 +17,7 @@ RUN_ML_TESTS=1 python -m pytest tests/test_contracts.py -q   # also checks A's r
 
 | Rule | Value |
 |---|---|
-| Class names and order | Always `CLASSES` from `ml/labels.py`: `Cardiomegaly, Effusion, Atelectasis, Lung Opacity, Nodule`. Never type a class name by hand anywhere else. |
+| Class names and order | Always `CLASSES` from `ml/labels.py`: `Cardiomegaly, Effusion, Atelectasis, Lung Opacity` (Nodule dropped in v1.1: validation AUC 0.56 < 0.65). Never type a class name by hand anywhere else. |
 | Per-class lists | Contain **every** class, **in `CLASSES` order**, even when the value is 0 / "absent". |
 | Probabilities | Floats in `[0, 1]`, rounded to **4 decimals**. |
 | Text signal | `+1` positive · `-1` negated · `0` absent. |
@@ -75,11 +75,10 @@ in_uncertain_band(p)          = 0.35 <= p <= 0.65
 {"findings": [{"label": "Cardiomegaly", "prob": 0.82, "above_threshold": true},
               {"label": "Effusion", "prob": 0.18, "above_threshold": false},
               {"label": "Atelectasis", "prob": 0.22, "above_threshold": false},
-              {"label": "Lung Opacity", "prob": 0.31, "above_threshold": false},
-              {"label": "Nodule", "prob": 0.06, "above_threshold": false}],
- "model": "densenet121-res224-all + isotonic"}
+              {"label": "Lung Opacity", "prob": 0.31, "above_threshold": false}],
+ "model": "densenet121-indiana-ft + platt"}
 ```
-- `prob` is **calibrated** once `calibrators.joblib` exists (raw score before that).
+- `prob` is **calibrated** once `ml/artifacts/calibration.json` exists (raw score before that).
 - `above_threshold` = `prob >= thresholds.json["image"][label]` (0.5 before A5).
 
 ### `ml.vision.gradcam(path, label, out_png)` → `str` (the path written)
@@ -105,7 +104,7 @@ VisionPrediction + `heatmaps` + `error`:
               {"text": "history of CHF", "type": "history", "negated": false, "span": [40, 54]},
               {"text": "congestive heart failure", "type": "history", "negated": false, "span": [88, 112]}],
  "suspected": {"Cardiomegaly": "positive", "Effusion": "absent", "Atelectasis": "absent",
-               "Lung Opacity": "absent", "Nodule": "absent"},
+               "Lung Opacity": "absent"},
  "history_used": true,
  "error": null}
 ```
@@ -144,7 +143,7 @@ Servers use the **MCP Python SDK v2** (`from mcp.server.mcpserver import MCPServ
 Not found: `{"patient_id": "P999", "found": false}` (other fields default to null / []).
 
 **ICD10**: `{"condition": "Cardiomegaly", "code": "I51.7", "label": "Cardiomegaly"}`
-Codes used: Cardiomegaly I51.7 · Effusion J90 · Atelectasis J98.11 · Lung Opacity R91.8 · Nodule R91.1 (check each once on an official ICD-10 browser).
+Codes used: Cardiomegaly I51.7 · Effusion J90 · Atelectasis J98.11 · Lung Opacity R91.8 (check each once on an official ICD-10 browser).
 
 **Reference**: `{"pmid": "12345678", "title": "...", "journal": "...", "year": "2021"}` (`pmid` is digits only, `year` is 4 digits or "").
 
@@ -154,11 +153,11 @@ Codes used: Cardiomegaly I51.7 · Effusion J90 · Atelectasis J98.11 · Lung Opa
 
 ## 7. Knowledge Agent → `state["knowledge"]` = **KnowledgeResult**
 
-Evidence is **prefetched for every class** (5 classes, all cached), which is why this agent can run in parallel with the others.
+Evidence is **prefetched for every class** (every class, all cached), which is why this agent can run in parallel with the others.
 ```json
 {"by_class": {
    "Cardiomegaly": {"icd10": {...ICD10}, "refs": [{...Reference}, {...}], "guideline": {...GuidelineSnippet} | null},
-   "Effusion": {...}, "Atelectasis": {...}, "Lung Opacity": {...}, "Nodule": {...}},
+   "Effusion": {...}, "Atelectasis": {...}, "Lung Opacity": {...}},
  "error": null}
 ```
 - `by_class` keys = all classes, in order. On failure: `{"by_class": {}, "error": "..."}`.
@@ -254,10 +253,11 @@ The PMIDs in the examples (`9…`) are placeholders, not real articles.
 
 | File | Writer | Format |
 |---|---|---|
-| `data/splits.csv` | A | `uid, filename, split (val\|test), <one 0/1 column per class>` |
+| `data/splits.csv` | A | `uid, filename, split (train\|val\|test), <one 0/1 column per class>` |
 | `data/preds_image.csv` | A | `uid, filename, split, indication, <class> (0/1), <class>_score (raw float)` |
 | `data/text_cache.json` | A | `{ cleaned_text: TextResult }` |
-| `ml/artifacts/calibrators.joblib` | A | `dict[class → sklearn IsotonicRegression]` |
+| `ml/artifacts/calibration.json` | A | `{class: {"a": float, "b": float}}`: Platt scaling fitted on validation, `p = sigmoid(a·logit(raw) + b)` |
+| `ml/artifacts/densenet121_indiana.pt` | A | model weights (not in git; `ml/vision.py` downloads them from the GitHub Release `indiana-model-v1`) |
 | `ml/artifacts/thresholds.json` | A | `{"image": {class: float}, "fused": {class: float}}` |
 | `ml/artifacts/beta.json` | A | `{"beta": float}` |
 | `results/test_preds.csv` | A | preds_image columns + `<class>_s, <class>_img, <class>_txt, <class>_fus` |

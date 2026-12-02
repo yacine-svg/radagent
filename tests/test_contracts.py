@@ -73,7 +73,7 @@ BROKEN = {
     "bad heatmap path": ("case_agreement", lambda o: o["image_result"]["heatmaps"].update(
         Cardiomegaly="outputs/cam.png")),
     "p_fused not from formula": ("case_agreement", lambda o: o["fused"]["findings"][0].update(p_fused=0.99)),
-    "missing conflict": ("case_conflict_warning", lambda o: o["fused"]["findings"][1].update(conflict=None)),
+    "missing conflict": ("case_conflict_warning", lambda o: o["fused"]["findings"][0].update(conflict=None)),
     "conflict not reported": ("case_conflict_warning", lambda o: o.update(reasons=[])),
     "decision vs reasons": ("case_abstain", lambda o: o.update(decision="ok")),
     "wrong severity": ("case_abstain", lambda o: o["reasons"][0].update(severity="warning")),

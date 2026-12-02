@@ -29,8 +29,8 @@ from servers.patients import list_patient_ids    # noqa: E402
 
 HAS_LANGGRAPH = importlib.util.find_spec("langgraph") is not None
 DEMOS = {"— none —": None, "Agreement (cardiomegaly + CHF history)": "agreement",
-         "Conflict (image: effusion, text: no effusion)": "conflict",
-         "Abstention (uncertain conflict)": "abstain"}
+         "Conflict, warning (image: cardiomegaly 0.86, text: no cardiomegaly)": "conflict",
+         "Conflict, abstention (image: cardiomegaly 0.75, text: no cardiomegaly)": "abstain"}
 
 st.set_page_config(page_title="RadAgent", page_icon="🩻", layout="wide")
 st.title("🩻 RadAgent")

@@ -44,22 +44,22 @@ def test_no_key_uses_template(monkeypatch):
 
 
 def test_llm_report_is_used_when_grounded(monkeypatch):
-    final, msg = run_with(monkeypatch, fake_client(good_report(["91000001"])))
-    assert "(LLM)" in msg and final["citations"] == ["91000001"]
+    final, msg = run_with(monkeypatch, fake_client(good_report(["90000001"])))
+    assert "(LLM)" in msg and final["citations"] == ["90000001"]
 
 
 def test_unknown_pmid_is_removed(monkeypatch):
-    final, msg = run_with(monkeypatch, fake_client(good_report(["91000001"], "\n- PMID: 12345678 invented")))
-    assert "(LLM)" in msg and "12345678" not in final["report_md"] and final["citations"] == ["91000001"]
+    final, msg = run_with(monkeypatch, fake_client(good_report(["90000001"], "\n- PMID: 12345678 invented")))
+    assert "(LLM)" in msg and "12345678" not in final["report_md"] and final["citations"] == ["90000001"]
 
 
 def test_pmid_format_is_normalised(monkeypatch):
-    final, _ = run_with(monkeypatch, fake_client(good_report([]).replace("## Références\n", "## Références\n- PMID 91000001\n")))
-    assert final["citations"] == ["91000001"]
+    final, _ = run_with(monkeypatch, fake_client(good_report([]).replace("## Références\n", "## Références\n- PMID 90000001\n")))
+    assert final["citations"] == ["90000001"]
 
 
 def test_missing_heading_falls_back_to_template(monkeypatch):
-    final, msg = run_with(monkeypatch, fake_client(good_report(["91000001"]).replace("## Points de vigilance", "## Notes")))
+    final, msg = run_with(monkeypatch, fake_client(good_report(["90000001"]).replace("## Points de vigilance", "## Notes")))
     assert "LLM fallback: GroundingError" in msg
 
 
@@ -76,8 +76,8 @@ def test_llm_error_falls_back_to_template(monkeypatch):
 def test_evidence_only_contains_relevant_references():
     final = G.run_sequential(G.example_inputs("conflict"))
     ev = E.evidence(final)
-    assert {r["about"] for r in ev["references"]} == {"Effusion"}
-    assert set(ev["icd10"]) == {"Effusion"} and ev["decision"] == "ok"
+    assert {r["about"] for r in ev["references"]} == {"Cardiomegaly", "Lung Opacity"}     # above threshold
+    assert set(ev["icd10"]) == {"Cardiomegaly", "Lung Opacity"} and ev["decision"] == "ok"
 
 
 # ------------------------------------------------------------------ render helpers

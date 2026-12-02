@@ -1,53 +1,48 @@
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "case_id": "demo-abstain",
   "image_path": "data/demo/abstain.png",
-  "text": "Dyspnea. No effusion on last ultrasound.",
+  "text": "Dyspnea. No cardiomegaly on last echocardiogram.",
   "patient_id": "P999",
   "flags": {
     "has_text": true,
     "has_patient": true,
-    "errors": []
+    "errors": [
+      "image file not found: data/demo/abstain.png"
+    ]
   },
   "image_result": {
     "findings": [
       {
         "label": "Cardiomegaly",
-        "prob": 0.52,
+        "prob": 0.7503,
         "above_threshold": true
       },
       {
         "label": "Effusion",
-        "prob": 0.76,
-        "above_threshold": true
+        "prob": 0.0481,
+        "above_threshold": false
       },
       {
         "label": "Atelectasis",
-        "prob": 0.44,
+        "prob": 0.2284,
         "above_threshold": true
       },
       {
         "label": "Lung Opacity",
-        "prob": 0.47,
-        "above_threshold": true
-      },
-      {
-        "label": "Nodule",
-        "prob": 0.2,
+        "prob": 0.0915,
         "above_threshold": false
       }
     ],
-    "model": "densenet121-res224-all + isotonic",
+    "model": "densenet121-indiana-ft + platt",
     "heatmaps": {
       "Cardiomegaly": "outputs/demo-abstain/cam_Cardiomegaly.png",
-      "Effusion": "outputs/demo-abstain/cam_Effusion.png",
-      "Atelectasis": "outputs/demo-abstain/cam_Atelectasis.png",
-      "Lung Opacity": "outputs/demo-abstain/cam_Lung_Opacity.png"
+      "Atelectasis": "outputs/demo-abstain/cam_Atelectasis.png"
     },
     "error": null
   },
   "text_result": {
-    "analyzed_text": "Dyspnea. No effusion on last ultrasound.",
+    "analyzed_text": "Dyspnea. No cardiomegaly on last echocardiogram.",
     "entities": [
       {
         "text": "Dyspnea",
@@ -59,21 +54,20 @@
         ]
       },
       {
-        "text": "effusion",
+        "text": "cardiomegaly",
         "type": "finding",
         "negated": true,
         "span": [
           12,
-          20
+          24
         ]
       }
     ],
     "suspected": {
-      "Cardiomegaly": "absent",
-      "Effusion": "negated",
+      "Cardiomegaly": "negated",
+      "Effusion": "absent",
       "Atelectasis": "absent",
-      "Lung Opacity": "absent",
-      "Nodule": "absent"
+      "Lung Opacity": "absent"
     },
     "history_used": false,
     "error": null
@@ -183,31 +177,6 @@
           "text": "Nonspecific increased attenuation of lung parenchyma; correlate clinically and with prior imaging.",
           "source": "https://radiopaedia.org/articles/airspace-opacification"
         }
-      },
-      "Nodule": {
-        "icd10": {
-          "condition": "Nodule",
-          "code": "R91.1",
-          "label": "Solitary pulmonary nodule"
-        },
-        "refs": [
-          {
-            "pmid": "94000001",
-            "title": "EXAMPLE reference 1 for Nodule (replaced by a real PubMed result at runtime)",
-            "journal": "Example Journal",
-            "year": "2024"
-          },
-          {
-            "pmid": "94000002",
-            "title": "EXAMPLE reference 2 for Nodule (replaced by a real PubMed result at runtime)",
-            "journal": "Example Journal",
-            "year": "2024"
-          }
-        ],
-        "guideline": {
-          "text": "Rounded opacity up to 3 cm; follow-up depends on size and risk factors.",
-          "source": "https://radiopaedia.org/articles/pulmonary-nodule"
-        }
       }
     },
     "error": null
@@ -216,49 +185,40 @@
     "findings": [
       {
         "label": "Cardiomegaly",
-        "p_image": 0.52,
-        "s_text": 0,
-        "p_fused": 0.52,
-        "threshold": 0.48,
-        "above_threshold": true,
-        "conflict": null
-      },
-      {
-        "label": "Effusion",
-        "p_image": 0.76,
+        "p_image": 0.7503,
         "s_text": -1,
-        "p_fused": 0.5381,
-        "threshold": 0.42,
+        "p_fused": 0.525,
+        "threshold": 0.3759,
         "above_threshold": true,
         "conflict": {
           "type": "image_pos_text_neg",
-          "message": "Image suggests Effusion (p=0.76) but the clinical text says it is absent."
+          "message": "Image suggests Cardiomegaly (p=0.75) but the clinical text says it is absent."
         }
       },
       {
-        "label": "Atelectasis",
-        "p_image": 0.44,
+        "label": "Effusion",
+        "p_image": 0.0481,
         "s_text": 0,
-        "p_fused": 0.44,
-        "threshold": 0.38,
+        "p_fused": 0.0481,
+        "threshold": 0.0678,
+        "above_threshold": false,
+        "conflict": null
+      },
+      {
+        "label": "Atelectasis",
+        "p_image": 0.2284,
+        "s_text": 0,
+        "p_fused": 0.2284,
+        "threshold": 0.1849,
         "above_threshold": true,
         "conflict": null
       },
       {
         "label": "Lung Opacity",
-        "p_image": 0.47,
+        "p_image": 0.0915,
         "s_text": 0,
-        "p_fused": 0.47,
-        "threshold": 0.45,
-        "above_threshold": true,
-        "conflict": null
-      },
-      {
-        "label": "Nodule",
-        "p_image": 0.2,
-        "s_text": 0,
-        "p_fused": 0.2,
-        "threshold": 0.3,
+        "p_fused": 0.0915,
+        "threshold": 0.1975,
         "above_threshold": false,
         "conflict": null
       }
@@ -270,8 +230,8 @@
     {
       "code": "uncertain_conflict",
       "severity": "abstain",
-      "label": "Effusion",
-      "message": "Image suggests Effusion (p=0.76) but the clinical text says it is absent. Combined probability 0.54 is in the uncertain band."
+      "label": "Cardiomegaly",
+      "message": "Image suggests Cardiomegaly (p=0.75) but the clinical text says it is absent. Combined probability 0.53 is uncertain."
     },
     {
       "code": "patient_not_found",
@@ -280,57 +240,58 @@
       "message": "Patient P999 not found; no history used."
     }
   ],
-  "report_md": "## Résumé\nLe système ne conclut pas : les éléments disponibles sont insuffisants ou contradictoires. Relecture par un radiologue recommandée.\n\n## Observations image\nPlusieurs scores sont proches des seuils (cardiomégalie 0.52, atélectasie 0.44, opacité 0.47) ; épanchement à 0.76 selon l'image.\n\n## Éléments cliniques\nLe texte mentionne une dyspnée et l'absence d'épanchement à la dernière échographie.\n\n## Points de vigilance\nConflit image/texte sur l'épanchement avec une probabilité combinée incertaine (0.54).\n\n## Références\n- PMID: 91000001\n\n## Avertissement\nAide à l'analyse uniquement — ne constitue pas un diagnostic médical.\n",
+  "report_md": "## Résumé\nLe système ne conclut pas : Image suggests Cardiomegaly (p=0.75) but the clinical text says it is absent. Combined probability 0.53 is uncertain. Relecture par un radiologue recommandée.\n\n## Observations image\n- Cardiomegaly : image 0.75 → combiné 0.53 (seuil 0.38, au-dessus du seuil) — carte Grad-CAM disponible\n- Effusion : image 0.05 → combiné 0.05 (seuil 0.07, sous le seuil)\n- Atelectasis : image 0.23 → combiné 0.23 (seuil 0.18, au-dessus du seuil) — carte Grad-CAM disponible\n- Lung Opacity : image 0.09 → combiné 0.09 (seuil 0.20, sous le seuil)\n\n## Éléments cliniques\nTexte analysé : « Dyspnea. No cardiomegaly on last echocardiogram. »\n- Dyspnea (symptôme)\n- cardiomegaly (signe, nié)\n\n## Points de vigilance\n- Image suggests Cardiomegaly (p=0.75) but the clinical text says it is absent. Combined probability 0.53 is uncertain.\n- Note : Patient P999 not found; no history used.\n- Codes ICD-10 indicatifs : I51.7 (Cardiomegaly), J98.11 (Atelectasis)\n\n## Références\n- PMID: 90000001 — EXAMPLE reference 1 for Cardiomegaly (replaced by a real PubMed result at runtime) (Example Journal, 2024) [Cardiomegaly]\n- PMID: 92000001 — EXAMPLE reference 1 for Atelectasis (replaced by a real PubMed result at runtime) (Example Journal, 2024) [Atelectasis]\n\n## Avertissement\nAide à l'analyse uniquement — ne constitue pas un diagnostic médical.\n",
   "citations": [
-    "91000001"
+    "90000001",
+    "92000001"
   ],
   "trace": [
     {
       "node": "router",
-      "message": "Inputs valid: image + clinical text + patient id",
-      "duration_ms": 3,
+      "message": "Inputs: image + clinical text + patient id — warnings: image file not found: data/demo/abstain.png",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "image_agent",
-      "message": "5 findings scored, Grad-CAM generated",
-      "duration_ms": 1840,
+      "message": "4 findings scored, above threshold: Cardiomegaly, Atelectasis",
+      "duration_ms": 0,
       "tool": "vision-server.classify_image"
     },
     {
       "node": "text_agent",
-      "message": "Entities extracted, negation checked (patient history added)",
-      "duration_ms": 920,
+      "message": "2 entities, 1 negated",
+      "duration_ms": 0,
       "tool": "patient-server.get_patient_history"
     },
     {
       "node": "knowledge_agent",
-      "message": "ICD-10, references and guideline notes loaded for 5 classes",
-      "duration_ms": 410,
+      "message": "ICD-10 + 8 references + guideline notes for 4 classes",
+      "duration_ms": 0,
       "tool": "knowledge-server.search_pubmed"
     },
     {
       "node": "fusion",
-      "message": "Image and text combined (beta=1.0)",
-      "duration_ms": 2,
+      "message": "Image and text combined (beta=1.0) — 1 conflict(s)",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "critic",
-      "message": "Decision: abstain",
-      "duration_ms": 1,
+      "message": "Decision: abstain — 1 blocking, 0 warning(s), 1 note(s)",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "abstain",
-      "message": "Insufficient or contradictory evidence: referred for clinician review",
-      "duration_ms": 1,
+      "message": "Insufficient or contradictory evidence — referred for clinician review",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "explainer",
-      "message": "Report written and grounding checked",
-      "duration_ms": 1350,
+      "message": "Report written (template) — 2 reference(s) cited",
+      "duration_ms": 0,
       "tool": null
     }
   ]

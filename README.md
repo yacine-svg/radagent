@@ -12,7 +12,7 @@ Agentic decision-support system for chest X-ray analysis (CNN + NLP + MCP). MSc 
 | Requirement | How RadAgent covers it |
 |---|---|
 | Analyse a medical image | DenseNet-121 pretrained on chest X-rays (torchxrayvision), calibrated |
-| Identify a pathology | Calibrated probabilities for Cardiomegaly, Effusion, Atelectasis, Lung Opacity, Nodule |
+| Identify a pathology | Calibrated probabilities for Cardiomegaly, Effusion, Atelectasis, Lung Opacity (DenseNet-121 fine-tuned on Indiana) |
 | Analyse a medical text | LLM extraction (Groq) with a verbatim check and negation detection |
 | Access resources via MCP | 3 MCP servers: `vision-server`, `patient-server`, `knowledge-server` (PubMed, ICD-10, guidelines) |
 | Combine the results | Log-odds fusion + image/text conflict detection + critic with abstention |
