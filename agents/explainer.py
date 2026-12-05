@@ -20,6 +20,8 @@ from servers.knowledge import clinical_name
 
 SUMMARY, IMAGE, CLINICAL, ATTENTION, REFERENCES, DISCLAIMER_H = REPORT_SECTIONS
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+# Groq rate limits are per model: when the main model is rate-limited, ask this one (GROQ_FALLBACK_MODEL overrides).
+FALLBACK_MODEL = "openai/gpt-oss-20b"
 
 
 def abstain(state: dict) -> dict:
@@ -183,10 +185,14 @@ def make_llm():
     return Groq(timeout=30)
 
 
-def llm_report(state: dict, client) -> tuple[str, list[str]]:
+def rate_limited(e: Exception) -> bool:
+    return type(e).__name__ == "RateLimitError" or getattr(e, "status_code", None) == 429
+
+
+def llm_report(state: dict, client, model: str | None = None) -> tuple[str, list[str]]:
     ev = evidence(state)
     r = client.chat.completions.create(
-        model=os.environ.get("GROQ_MODEL") or DEFAULT_MODEL, temperature=0,
+        model=model or os.environ.get("GROQ_MODEL") or DEFAULT_MODEL, temperature=0,
         messages=[{"role": "system", "content": LLM_SYSTEM},
                   {"role": "user", "content": json.dumps(ev, ensure_ascii=False)}])
     return ground(r.choices[0].message.content or "", {ref["pmid"] for ref in ev["references"]})
@@ -211,12 +217,19 @@ def _judge(state: dict, report: str, cited: list[str]) -> tuple[str, list[str], 
 
 def explainer(state: dict) -> dict:
     t0 = time.perf_counter()
-    how = "template"
+    how, used_fallback = "template", None
     try:
         client = make_llm()
         if client is not None:
+            fallback = os.environ.get("GROQ_FALLBACK_MODEL") or FALLBACK_MODEL
             try:
-                report, cited = llm_report(state, client)
+                try:
+                    report, cited = llm_report(state, client)
+                except Exception as e:                   # noqa: BLE001 — retried below or re-raised
+                    if not rate_limited(e) or fallback == (os.environ.get("GROQ_MODEL") or DEFAULT_MODEL):
+                        raise
+                    report, cited = llm_report(state, client, fallback)
+                    used_fallback = fallback
                 how = "LLM"
             except Exception as e:                       # noqa: BLE001 — fall back to the template
                 how = f"template (LLM fallback: {type(e).__name__})"
@@ -228,7 +241,9 @@ def explainer(state: dict) -> dict:
             report, cited, note = _judge(state, report, cited)
             if note.startswith("fallback"):
                 how = "template (judge fallback)"
-        msg = f"Report written ({how}) — {len(cited)} reference(s) cited" + (f"; {note}" if note else "")
+        msg = (f"Report written ({how}) — {len(cited)} reference(s) cited"
+               + (f"; Groq model {used_fallback} (main model rate-limited)" if used_fallback else "")
+               + (f"; {note}" if note else ""))
     except Exception as e:                               # noqa: BLE001 — AGENTS.md 6.1
         report, cited = _minimal_report(f"{type(e).__name__}: {e}"), []
         msg = f"FAILED — minimal report returned ({type(e).__name__})"

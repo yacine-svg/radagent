@@ -188,3 +188,25 @@ def test_report_pdf_for_every_demo_case_even_without_image_files():
     bare = json.loads((root / "examples" / "case_agreement.json").read_text())
     bare.update(image_path="missing.png", fused=None, report_md="## Summary\n**Bold** and [link](https://pubmed.ncbi.nlm.nih.gov/1/) — “quotes” β")
     assert report_pdf(bare).startswith(b"%PDF")
+
+
+def test_rate_limited_main_model_uses_the_fallback_groq_model(monkeypatch):
+    import agents.explainer as E
+
+    class RateLimitError(Exception):
+        status_code = 429
+    models = []
+
+    def create(**kwargs):
+        models.append(kwargs["model"])
+        if len(models) == 1:
+            raise RateLimitError("tokens per day")
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(
+            content=good_report([])))])
+    monkeypatch.setattr(E, "make_llm", lambda: types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))))
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    final = G.run_sequential(G.example_inputs("agreement"))
+    ev = next(e for e in final["trace"] if e["node"] == "explainer")
+    assert models == [E.DEFAULT_MODEL, E.FALLBACK_MODEL]
+    assert ev["message"].startswith("Report written (LLM)") and E.FALLBACK_MODEL in ev["message"]

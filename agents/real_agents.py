@@ -75,13 +75,18 @@ def _analyze(text: str) -> tuple[dict, str]:
     if not os.environ.get("GROQ_API_KEY"):
         return _placeholder_analysis(text), "placeholder analysis (GROQ_API_KEY not set)"
     from ml.text_nlp import analyze_text
-    result = analyze_text(text)
+    from agents.explainer import FALLBACK_MODEL
+    result, how = analyze_text(text), "LLM analysis (Groq)"
     for attempt in range(1, TEXT_RETRIES + 1):    # Groq sometimes returns an empty JSON answer: ask again
         if not result.get("error"):
             break
         time.sleep(0.5 * attempt)
-        result = analyze_text(text)
-    return result, "LLM analysis (Groq)"
+        if "RateLimit" in result["error"] or "rate_limit" in result["error"]:
+            fallback = os.environ.get("GROQ_FALLBACK_MODEL") or FALLBACK_MODEL    # limits are per model
+            result, how = analyze_text(text, model=fallback), f"LLM analysis (Groq, {fallback}: main model rate-limited)"
+        else:
+            result = analyze_text(text)
+    return result, how
 
 
 @safe_node("text_agent", _text_failed)
