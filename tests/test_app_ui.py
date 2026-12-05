@@ -25,6 +25,7 @@ def test_empty_page_renders():
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
     assert any("How it works" in m.value for m in at.markdown)
+    assert len(at.get("video")) == 1                                               # the Google Flow intro clip
 
 
 @pytest.mark.parametrize("case", list(DEMO))
