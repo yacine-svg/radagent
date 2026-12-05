@@ -42,4 +42,4 @@ def test_demo_case_end_to_end(case):
     assert any(b.label == "Run the NIH model on this X-ray" for b in at.button)   # on demand, not auto-run
     assert any(c.label == "Also run the NIH second opinion" and not c.value for c in at.checkbox)  # off by default
     assert any("matches data contract" in s.value for s in at.success)
-    assert len(at.get("video")) == 0                     # removed once the results are shown
+    assert len(at.get("video")) == 1                     # stays on top until the next click

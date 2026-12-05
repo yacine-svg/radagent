@@ -126,32 +126,32 @@ if run_clicked:
     os.environ["RADAGENT_MCP"] = "inprocess" if transport.startswith("In-process") else ""
     os.environ["RADAGENT_EXPLAINER"] = "template" if explainer_mode.startswith("Template") else "llm"
 
-    col_run, col_video = st.columns([3, 2], gap="large")
-    video_slot = col_video.empty()                 # the cartoon plays only while the agents work
+    video_slot = st.empty()                        # the cartoon: big, first thing you see after Analyse
     if INTRO_VIDEO.exists():
-        with video_slot.container():
-            st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
-            st.caption("Meanwhile, in agent town… (illustration made with Google Flow; "
-                       "the real steps are listed on the left)")
-    with col_run:
-        with st.status("Agents at work…", expanded=True) as status:
-            def on_update(node, update):
-                for ev in update.get("trace", []):
-                    st.markdown(trace_line(ev))
-            try:
-                final = asyncio.run(G.arun(inputs, sequential=not HAS_LANGGRAPH, on_update=on_update))
-                status.update(label=f"Done — decision: {final['decision']}", state="complete", expanded=False)
-            except Exception as e:                 # noqa: BLE001 — show it, don't crash the app
-                status.update(label="Run failed", state="error")
-                video_slot.empty()
-                st.exception(e)
-                st.stop()
-        st.session_state.final = final
-        if st.session_state.get("nih_auto"):
-            with st.spinner("Second opinion: running the NIH model…"):
-                st.session_state[f"nih_{final['case_id']}"] = asyncio.run(
-                    nih_second_opinion(final["image_path"], final["case_id"]))
-    video_slot.empty()
+        with video_slot.container(border=True):
+            st.markdown("##### 🤖 The agents are working on your case…")
+            _, mid, _ = st.columns([1, 6, 1])
+            with mid:
+                st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
+            st.caption("Illustration made with Google Flow. The real steps of this run are listed just below "
+                       "and the results appear underneath; the video goes away when you start another case.")
+    with st.status("Agents at work…", expanded=True) as status:
+        def on_update(node, update):
+            for ev in update.get("trace", []):
+                st.markdown(trace_line(ev))
+        try:
+            final = asyncio.run(G.arun(inputs, sequential=not HAS_LANGGRAPH, on_update=on_update))
+            status.update(label=f"Done — decision: {final['decision']}", state="complete", expanded=False)
+        except Exception as e:                     # noqa: BLE001 — show it, don't crash the app
+            status.update(label="Run failed", state="error")
+            video_slot.empty()
+            st.exception(e)
+            st.stop()
+    st.session_state.final = final
+    if st.session_state.get("nih_auto"):
+        with st.spinner("Second opinion: running the NIH model…"):
+            st.session_state[f"nih_{final['case_id']}"] = asyncio.run(
+                nih_second_opinion(final["image_path"], final["case_id"]))
 
 
 # ------------------------------------------------------------------ empty state
