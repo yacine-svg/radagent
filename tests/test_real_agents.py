@@ -166,3 +166,19 @@ def test_empty_llm_answer_is_retried(monkeypatch):
     FinalState.model_validate(final)
     assert len(calls) == 2 and not final["text_result"].get("error")
     assert "text_failed" not in {r["code"] for r in final["reasons"]}
+
+
+def test_rate_limited_text_analysis_switches_groq_model(monkeypatch):
+    from agents.explainer import FALLBACK_MODEL
+    models = []
+
+    def analyze_text(text, model=None):
+        models.append(model)
+        base = {"analyzed_text": text, "entities": [], "history_used": False, "suspected": {c: "absent" for c in CLASSES}}
+        return base if model == FALLBACK_MODEL else {**base, "error": "RateLimitError: Error code: 429 rate_limit_exceeded"}
+    monkeypatch.setitem(sys.modules, "ml.text_nlp", fake_module("ml.text_nlp", analyze_text=analyze_text))
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")
+    monkeypatch.setattr("agents.real_agents.time.sleep", lambda s: None)
+    final = G.run_sequential(inputs("agreement"))
+    assert models == [None, FALLBACK_MODEL] and not final["text_result"].get("error")
+    assert FALLBACK_MODEL in real_trace(final)["text_agent"]
