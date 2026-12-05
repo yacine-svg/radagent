@@ -24,6 +24,7 @@ except ImportError:
 
 import agents.graph as G                          # noqa: E402
 from app.agent_flow import flow_data, flow_html   # noqa: E402
+from app.report_pdf import report_pdf         # noqa: E402
 from app.render import (CSS, cast_html, decision_html, finding_card_html, header_html,  # noqa: E402
                         highlight_html, patient_html, pubmed_url, report_for_display, steps_html,
                         trace_html, trace_line)
@@ -277,8 +278,17 @@ with tab_report:
         st.markdown(report_for_display(final["report_md"]))
     how = next((e["message"] for e in final["trace"] if e["node"] == "explainer"), "")
     st.caption(how)
-    st.download_button("Download report (.md)", final["report_md"], file_name=f"{final['case_id']}_report.md",
-                       mime="text/markdown")
+    try:
+        pdf = report_pdf(final, NAMES)
+    except Exception as e:                         # noqa: BLE001 — fall back to the Markdown file
+        pdf = None
+        st.caption(f"PDF export failed ({type(e).__name__}); the report is offered as Markdown instead.")
+    if pdf:
+        st.download_button("Download report (PDF)", pdf, file_name=f"{final['case_id']}_report.pdf",
+                           mime="application/pdf", type="primary")
+    else:
+        st.download_button("Download report (.md)", final["report_md"], file_name=f"{final['case_id']}_report.md",
+                           mime="text/markdown")
 
 with tab_evidence:
     by_class = final["knowledge"].get("by_class", {})

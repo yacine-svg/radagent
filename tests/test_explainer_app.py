@@ -172,3 +172,16 @@ def test_flow_shows_the_gemini_judge_only_when_it_checked_the_report():
     d = flow_data(G.run_sequential(G.example_inputs("agreement")))
     assert d["judge"] == {"ran": False, "note": ""}                    # template report: nothing to check
     assert "Gemini judge" in flow_html(d)
+
+
+def test_report_pdf_for_every_demo_case_even_without_image_files():
+    import json
+    from app.report_pdf import report_pdf
+    root = Path(__file__).resolve().parent.parent
+    for case in ("agreement", "conflict_warning", "abstain"):
+        final = json.loads((root / "examples" / f"case_{case}.json").read_text())
+        pdf = report_pdf(final, {"Cardiomegaly": "Cardiomegaly"})
+        assert pdf.startswith(b"%PDF") and len(pdf) > 5_000
+    bare = json.loads((root / "examples" / "case_agreement.json").read_text())
+    bare.update(image_path="missing.png", fused=None, report_md="## Summary\n**Bold** and [link](https://pubmed.ncbi.nlm.nih.gov/1/) — “quotes” β")
+    assert report_pdf(bare).startswith(b"%PDF")
