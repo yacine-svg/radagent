@@ -7,7 +7,7 @@
 ## 1. The project in 5 lines
 
 RadAgent is an MSc prototype (Thème 3): an agentic **decision-support** system for chest X-rays, not a diagnostic tool.
-An image model (DenseNet-121, torchxrayvision) and a text analyser (LLM via Groq) produce evidence. Agents (LangGraph) collect extra evidence through 3 MCP servers, fuse everything, check it with a critic (which may abstain), and write an explained report shown in a Streamlit app.
+An image model (DenseNet-121 fine-tuned on Indiana, `notebooks/RadAgent_Indiana_finetune.ipynb`) and a text analyser (LLM via Groq) produce evidence. Agents (LangGraph) collect extra evidence through 3 MCP servers, fuse everything, check it with a critic (which may abstain), and write an explained report shown in a Streamlit app.
 Two people, two weeks (24 Nov → 8 Dec 2026). Plan: `docs/RadAgent_2-week_plan.pdf`.
 
 ## 2. Who owns what
@@ -51,13 +51,13 @@ knowledge-server: search_pubmed(query, max_results=3) · icd10_lookup(condition)
 # Shared files (formats in contracts.md §13)
 ml/artifacts/thresholds.json  {"image": {class: float}, "fused": {class: float}}
 ml/artifacts/beta.json        {"beta": float}
-ml/artifacts/calibrators.joblib   dict[class -> IsotonicRegression]
+ml/artifacts/calibration.json     {class: {"a": float, "b": float}}   # Platt, fitted on validation
 ```
 
 ## 5. Science rules (Person A + any AI doing ML work)
 
 - **5.1 No leakage:** the text input is the `indication` column only. **Never** use `findings` or `impression` as model or evaluation input.
-- **5.2 Splits are fixed:** `data/splits.csv` (30% val / 70% test, split by `uid`, `random_state=42`). Never re-split.
+- **5.2 Splits are fixed:** `data/splits.csv` (60% train / 20% val / 20% test, split by `uid`, `random_state=42`, made by `notebooks/RadAgent_Indiana_finetune.ipynb`). Never re-split.
 - **5.3 Tune on validation only:** calibrators, thresholds, β, prompt changes, class choice. **The test split is used once**, in A6, and its numbers are reported as they come out.
 - **5.4 Report honestly:** never invent, round up or "improve" a number. If text doesn't help (β = 0), say so.
 - **5.5 Reproducible:** every number in the report must come from `python -m eval.run_eval` / `python -m eval.make_figures`.

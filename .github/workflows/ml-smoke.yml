@@ -1,0 +1,53 @@
+name: ml-smoke
+
+# Runs the REAL image model (CPU) through the whole pipeline on the 3 demo cases.
+# Checks: vision output matches the contract, the decisions match the examples, heatmaps are written.
+on:
+  push:
+    paths: ["ml/**", "examples/**", "data/demo/**", "agents/**", "servers/**", "app/**", "tests/**", ".streamlit/**", ".github/workflows/ml-smoke.yml"]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      RADAGENT_MCP: inprocess
+      RADAGENT_EXPLAINER: template
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: All tests
+        run: python -m pytest tests -q
+      - name: Real vision output vs the contract
+        run: RUN_ML_TESTS=1 python -m pytest tests/test_contracts.py -q -k vision
+      - name: Real pipeline on the 3 demo cases
+        run: |
+          python - <<'EOF'
+          import json
+          import agents.graph as G
+          from contracts import FinalState
+          assert G.PARALLEL[0][1].__module__ == "agents.real_agents", "image agent is not the real one"
+          for case, name in G.CASES.items():
+              ex = json.load(open(f"examples/{name}.json"))
+              final = G.run_sequential(G.example_inputs(case))
+              FinalState.model_validate(final)
+              real = {f["label"]: f["prob"] for f in final["image_result"]["findings"]}
+              want = {f["label"]: f["prob"] for f in ex["image_result"]["findings"]}
+              gap = max(abs(real[c] - want[c]) for c in want)
+              print(f"{case}: decision={final['decision']} (example: {ex['decision']}) "
+                    f"reasons={[r['code'] for r in final['reasons']]} max |prob - example| = {gap:.4f}")
+              print("   image:", real, "heatmaps:", sorted(final["image_result"]["heatmaps"]))
+              assert final["image_result"]["error"] is None, final["image_result"]["error"]
+              assert final["decision"] == ex["decision"] and gap < 0.01
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heatmaps
+          path: outputs/

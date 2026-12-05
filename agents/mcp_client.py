@@ -2,7 +2,7 @@
 
     from mcp import Client
     async with Client(stdio("knowledge")) as c:
-        icd = tool_output(await c.call_tool("icd10_lookup", {"condition": "Nodule"}))
+        icd = tool_output(await c.call_tool("icd10_lookup", {"condition": "Effusion"}))
 """
 from __future__ import annotations
 

@@ -21,3 +21,7 @@ data/patients.db
 .idea/
 .DS_Store
 Thumbs.db
+
+# model weights: downloaded by ml/vision.py from the GitHub Release (too big for git)
+*.pt
+*.part

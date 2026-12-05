@@ -1,8 +1,9 @@
-# Install PyTorch first (CPU build is enough for the laptop):
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# PyTorch CPU build (enough for the laptop and for Streamlit Community Cloud)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
 
 # Person A — models and evaluation
-torchxrayvision
 grad-cam
 scikit-learn
 scikit-image

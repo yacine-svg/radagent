@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ml.labels import CLASSES
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 
 # ---------------------------------------------------------------- constants
 CONFLICT_HIGH = 0.70          # image "clearly yes"
@@ -28,10 +28,10 @@ CONFLICT_LOW = 0.30           # image "clearly no"
 UNCERTAIN_BAND = (0.35, 0.65) # fused probability considered "unsure" (inclusive)
 PROB_DECIMALS = 4             # every probability is rounded to 4 decimals
 TOLERANCE = 1e-3              # allowed rounding difference in cross-checks
-DISCLAIMER = "Aide à l'analyse uniquement — ne constitue pas un diagnostic médical."
+DISCLAIMER = "Decision support only — not a medical diagnosis."
 PMID_PATTERN = re.compile(r"PMID:\s*(\d{1,9})")
-REPORT_SECTIONS = ["## Résumé", "## Observations image", "## Éléments cliniques",
-                   "## Points de vigilance", "## Références", "## Avertissement"]
+REPORT_SECTIONS = ["## Summary", "## Image findings", "## Clinical context",
+                   "## Points of attention", "## References", "## Disclaimer"]
 HISTORY_SEPARATOR = " | Patient history: "   # text agent: analyzed text = text + SEP + "; ".join(history)
 
 Prob = Annotated[float, Field(ge=0.0, le=1.0)]
@@ -308,7 +308,7 @@ class TraceEvent(Strict):
 # ---------------------------------------------------------------- 9. final state
 class FinalState(Strict):
     """Everything the graph returns. The UI renders only from this."""
-    contract_version: Literal["1.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.1"] = CONTRACT_VERSION
     case_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     image_path: str
     text: str = ""

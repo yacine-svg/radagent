@@ -1,8 +1,8 @@
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
   "case_id": "demo-conflict",
   "image_path": "data/demo/conflict.png",
-  "text": "Follow-up. No pleural effusion on prior study. Cough.",
+  "text": "Follow-up. No cardiomegaly on prior study. Cough.",
   "patient_id": null,
   "flags": {
     "has_text": true,
@@ -13,46 +13,42 @@
     "findings": [
       {
         "label": "Cardiomegaly",
-        "prob": 0.35,
-        "above_threshold": false
-      },
-      {
-        "label": "Effusion",
-        "prob": 0.9,
+        "prob": 0.8563,
         "above_threshold": true
       },
       {
+        "label": "Effusion",
+        "prob": 0.0473,
+        "above_threshold": false
+      },
+      {
         "label": "Atelectasis",
-        "prob": 0.28,
+        "prob": 0.0824,
         "above_threshold": false
       },
       {
         "label": "Lung Opacity",
-        "prob": 0.38,
-        "above_threshold": false
-      },
-      {
-        "label": "Nodule",
-        "prob": 0.12,
-        "above_threshold": false
+        "prob": 0.1998,
+        "above_threshold": true
       }
     ],
-    "model": "densenet121-res224-all + isotonic",
+    "model": "densenet121-indiana-ft + platt",
     "heatmaps": {
-      "Effusion": "outputs/demo-conflict/cam_Effusion.png"
+      "Cardiomegaly": "outputs/demo-conflict/cam_Cardiomegaly.png",
+      "Lung Opacity": "outputs/demo-conflict/cam_Lung_Opacity.png"
     },
     "error": null
   },
   "text_result": {
-    "analyzed_text": "Follow-up. No pleural effusion on prior study. Cough.",
+    "analyzed_text": "Follow-up. No cardiomegaly on prior study. Cough.",
     "entities": [
       {
-        "text": "pleural effusion",
+        "text": "cardiomegaly",
         "type": "finding",
         "negated": true,
         "span": [
           14,
-          30
+          26
         ]
       },
       {
@@ -60,17 +56,16 @@
         "type": "symptom",
         "negated": false,
         "span": [
-          47,
-          52
+          43,
+          48
         ]
       }
     ],
     "suspected": {
-      "Cardiomegaly": "absent",
-      "Effusion": "negated",
+      "Cardiomegaly": "negated",
+      "Effusion": "absent",
       "Atelectasis": "absent",
-      "Lung Opacity": "absent",
-      "Nodule": "absent"
+      "Lung Opacity": "absent"
     },
     "history_used": false,
     "error": null
@@ -177,31 +172,6 @@
           "text": "Nonspecific increased attenuation of lung parenchyma; correlate clinically and with prior imaging.",
           "source": "https://radiopaedia.org/articles/airspace-opacification"
         }
-      },
-      "Nodule": {
-        "icd10": {
-          "condition": "Nodule",
-          "code": "R91.1",
-          "label": "Solitary pulmonary nodule"
-        },
-        "refs": [
-          {
-            "pmid": "94000001",
-            "title": "EXAMPLE reference 1 for Nodule (replaced by a real PubMed result at runtime)",
-            "journal": "Example Journal",
-            "year": "2024"
-          },
-          {
-            "pmid": "94000002",
-            "title": "EXAMPLE reference 2 for Nodule (replaced by a real PubMed result at runtime)",
-            "journal": "Example Journal",
-            "year": "2024"
-          }
-        ],
-        "guideline": {
-          "text": "Rounded opacity up to 3 cm; follow-up depends on size and risk factors.",
-          "source": "https://radiopaedia.org/articles/pulmonary-nodule"
-        }
       }
     },
     "error": null
@@ -210,50 +180,41 @@
     "findings": [
       {
         "label": "Cardiomegaly",
-        "p_image": 0.35,
+        "p_image": 0.8563,
+        "s_text": -1,
+        "p_fused": 0.6867,
+        "threshold": 0.3759,
+        "above_threshold": true,
+        "conflict": {
+          "type": "image_pos_text_neg",
+          "message": "Image suggests Cardiomegaly (p=0.86) but the clinical text says it is absent."
+        }
+      },
+      {
+        "label": "Effusion",
+        "p_image": 0.0473,
         "s_text": 0,
-        "p_fused": 0.35,
-        "threshold": 0.48,
+        "p_fused": 0.0473,
+        "threshold": 0.0678,
         "above_threshold": false,
         "conflict": null
       },
       {
-        "label": "Effusion",
-        "p_image": 0.9,
-        "s_text": -1,
-        "p_fused": 0.768,
-        "threshold": 0.42,
-        "above_threshold": true,
-        "conflict": {
-          "type": "image_pos_text_neg",
-          "message": "Image suggests Effusion (p=0.90) but the clinical text says it is absent."
-        }
-      },
-      {
         "label": "Atelectasis",
-        "p_image": 0.28,
+        "p_image": 0.0824,
         "s_text": 0,
-        "p_fused": 0.28,
-        "threshold": 0.38,
+        "p_fused": 0.0824,
+        "threshold": 0.1849,
         "above_threshold": false,
         "conflict": null
       },
       {
         "label": "Lung Opacity",
-        "p_image": 0.38,
+        "p_image": 0.1998,
         "s_text": 0,
-        "p_fused": 0.38,
-        "threshold": 0.45,
-        "above_threshold": false,
-        "conflict": null
-      },
-      {
-        "label": "Nodule",
-        "p_image": 0.12,
-        "s_text": 0,
-        "p_fused": 0.12,
-        "threshold": 0.3,
-        "above_threshold": false,
+        "p_fused": 0.1998,
+        "threshold": 0.1975,
+        "above_threshold": true,
         "conflict": null
       }
     ],
@@ -264,56 +225,56 @@
     {
       "code": "conflict",
       "severity": "warning",
-      "label": "Effusion",
-      "message": "Image suggests Effusion (p=0.90) but the clinical text says it is absent. Combined probability stays high (0.77)."
+      "label": "Cardiomegaly",
+      "message": "Image suggests Cardiomegaly (p=0.86) but the clinical text says it is absent. Combined probability stays at 0.69."
     }
   ],
-  "report_md": "## Résumé\nÉpanchement pleural probable (probabilité combinée 0.77) malgré un texte clinique qui le nie : à vérifier.\n\n## Observations image\nLe modèle image estime l'épanchement à 0.90 ; la carte Grad-CAM se concentre sur l'angle costo-diaphragmatique.\n\n## Éléments cliniques\nLe texte mentionne une toux et l'absence d'épanchement sur un examen antérieur.\n\n## Points de vigilance\nCONFLIT image/texte sur l'épanchement : l'état a pu évoluer depuis l'examen antérieur. Une échographie pleurale peut trancher (ICD-10 J90).\n\n## Références\n- PMID: 91000001\n- PMID: 91000002\n\n## Avertissement\nAide à l'analyse uniquement — ne constitue pas un diagnostic médical.\n",
+  "report_md": "## Summary\nProbable finding(s): Cardiomegaly (combined probability 0.69), Lung opacity (combined probability 0.20).\n\n## Image findings\n- Cardiomegaly: image 0.86 → combined 0.69 (threshold 0.38, above threshold) — Grad-CAM map available\n- Pleural effusion: image 0.05 → combined 0.05 (threshold 0.07, below threshold)\n- Atelectasis: image 0.08 → combined 0.08 (threshold 0.18, below threshold)\n- Lung opacity: image 0.20 → combined 0.20 (threshold 0.20, above threshold) — Grad-CAM map available\n\n## Clinical context\nAnalysed text: “Follow-up. No cardiomegaly on prior study. Cough.”\n- cardiomegaly (finding, negated)\n- Cough (symptom)\n\n## Points of attention\n- Image suggests Cardiomegaly (p=0.86) but the clinical text says it is absent. Combined probability stays at 0.69.\n- Indicative ICD-10 codes: I51.7 (Cardiomegaly), R91.8 (Lung opacity)\n\n## References\n- PMID: 90000001 — EXAMPLE reference 1 for Cardiomegaly (replaced by a real PubMed result at runtime) (Example Journal, 2024) [Cardiomegaly]\n- PMID: 93000001 — EXAMPLE reference 1 for Lung Opacity (replaced by a real PubMed result at runtime) (Example Journal, 2024) [Lung opacity]\n\n## Disclaimer\nDecision support only — not a medical diagnosis.\n",
   "citations": [
-    "91000001",
-    "91000002"
+    "90000001",
+    "93000001"
   ],
   "trace": [
     {
       "node": "router",
-      "message": "Inputs valid: image + clinical text",
-      "duration_ms": 3,
+      "message": "Inputs: image + clinical text",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "image_agent",
-      "message": "5 findings scored, Grad-CAM generated",
-      "duration_ms": 1840,
+      "message": "4 findings scored, above threshold: Cardiomegaly, Lung Opacity",
+      "duration_ms": 0,
       "tool": "vision-server.classify_image"
     },
     {
       "node": "text_agent",
-      "message": "Entities extracted, negation checked",
-      "duration_ms": 920,
+      "message": "2 entities, 1 negated",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "knowledge_agent",
-      "message": "ICD-10, references and guideline notes loaded for 5 classes",
-      "duration_ms": 410,
+      "message": "ICD-10 + 8 references + guideline notes for 4 classes",
+      "duration_ms": 0,
       "tool": "knowledge-server.search_pubmed"
     },
     {
       "node": "fusion",
-      "message": "Image and text combined (beta=1.0)",
-      "duration_ms": 2,
+      "message": "Image and text combined (beta=1.0) — 1 conflict(s)",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "critic",
-      "message": "Decision: ok",
-      "duration_ms": 1,
+      "message": "Decision: ok — 0 blocking, 1 warning(s), 0 note(s)",
+      "duration_ms": 0,
       "tool": null
     },
     {
       "node": "explainer",
-      "message": "Report written and grounding checked",
-      "duration_ms": 1350,
+      "message": "Report written (template) — 2 reference(s) cited",
+      "duration_ms": 0,
       "tool": null
     }
   ]

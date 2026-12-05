@@ -1,6 +1,6 @@
 """Abstain node + explainer node.
 
-The explainer writes the French report in two possible ways:
+The explainer writes the English report in two possible ways:
   1. LLM (Groq), when GROQ_API_KEY is set: it only sees the evidence JSON, and its output goes
      through 3 grounding guards (fixed headings, only known PMIDs, exact disclaimer);
   2. TEMPLATE: deterministic, built only from the evidence. Used when there is no key,
@@ -16,9 +16,10 @@ import time
 
 from contracts import DISCLAIMER, PMID_PATTERN, REPORT_SECTIONS
 from agents.common import event
-from servers.knowledge import french_name
+from servers.knowledge import clinical_name
 
-ENTITY_TYPES_FR = {"symptom": "symptôme", "history": "antécédent", "finding": "signe"}
+SUMMARY, IMAGE, CLINICAL, ATTENTION, REFERENCES, DISCLAIMER_H = REPORT_SECTIONS
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 def abstain(state: dict) -> dict:
@@ -48,82 +49,81 @@ def build_template_report(state: dict) -> tuple[str, list[str]]:
         ref = _first_ref(by_class, label)
         if ref and ref["pmid"] not in cited:
             cited.append(ref["pmid"])
-            year = f", {ref['year']}" if ref.get("year") else ""
-            refs_lines.append(f"- PMID: {ref['pmid']} — {ref['title']} ({ref.get('journal', '')}{year}) [{label}]")
+            source = ", ".join(str(x) for x in (ref.get("journal"), ref.get("year")) if x)   # skip empty parts
+            refs_lines.append(f"- PMID: {ref['pmid']} — {ref['title']}" + (f" ({source})" if source else "")
+                              + f" [{clinical_name(label)}]")
 
-    # Résumé
+    # Summary
     if state["decision"] == "abstain":
         blocking = "; ".join(r["message"] for r in reasons if r["severity"] == "abstain")
-        summary = f"Le système ne conclut pas : {blocking} Relecture par un radiologue recommandée."
+        summary = f"The system does not conclude: {blocking} Review by a radiologist is recommended."
     elif positives:
-        summary = "Constat(s) probable(s) : " + ", ".join(f"{f['label']} (probabilité combinée {f['p_fused']:.2f})" for f in positives) + "."
+        summary = ("Probable finding(s): " + ", ".join(f"{clinical_name(f['label'])} (combined probability "
+                                                        f"{f['p_fused']:.2f})" for f in positives) + ".")
     else:
-        summary = "Aucun constat au-dessus des seuils de décision."
+        summary = "No finding above the decision thresholds."
 
-    # Observations image
+    # Image findings
     if image.get("error") is not None:
-        obs = f"Analyse d'image indisponible : {image['error']}"
+        obs = f"Image analysis unavailable: {image['error']}"
     else:
         lines = []
         for f in fused["findings"]:
-            mark = "au-dessus du seuil" if f["above_threshold"] else "sous le seuil"
-            cam = " — carte Grad-CAM disponible" if f["label"] in heatmaps else ""
-            lines.append(f"- {f['label']} : image {f['p_image']:.2f} → combiné {f['p_fused']:.2f} "
-                         f"(seuil {f['threshold']:.2f}, {mark}){cam}")
+            mark = "above threshold" if f["above_threshold"] else "below threshold"
+            cam = " — Grad-CAM map available" if f["label"] in heatmaps else ""
+            lines.append(f"- {clinical_name(f['label'])}: image {f['p_image']:.2f} → combined {f['p_fused']:.2f} "
+                         f"(threshold {f['threshold']:.2f}, {mark}){cam}")
         obs = "\n".join(lines)
 
-    # Éléments cliniques
+    # Clinical context
     if text.get("error") is not None:
-        clinical = f"Analyse du texte indisponible ({text['error']}) ; seules les données image sont utilisées."
+        clinical = f"Text analysis unavailable ({text['error']}); image evidence only."
     elif not text["analyzed_text"]:
-        clinical = "Aucun texte clinique fourni."
+        clinical = "No clinical text given."
     else:
-        ents = [f"- {e['text']} ({ENTITY_TYPES_FR[e['type']]}{', nié' if e['negated'] else ''})" for e in text["entities"]]
-        clinical = (f"Texte analysé : « {text['analyzed_text']} »\n" + ("\n".join(ents) if ents else "- aucune entité extraite")
-                    + ("\nL'historique du patient a été ajouté au texte." if text["history_used"] else ""))
+        ents = [f"- {e['text']} ({e['type']}{', negated' if e['negated'] else ''})" for e in text["entities"]]
+        clinical = (f"Analysed text: “{text['analyzed_text']}”\n" + ("\n".join(ents) if ents else "- no entity extracted")
+                    + ("\n\nThe patient's history was added to the text." if text["history_used"] else ""))
 
-    # Points de vigilance
+    # Points of attention
     vig = [f"- {r['message']}" for r in reasons if r["severity"] in ("abstain", "warning")]
-    vig += [f"- Note : {r['message']}" for r in reasons if r["severity"] == "info"]
-    icd = [f"{by_class[f['label']]['icd10']['code']} ({f['label']})" for f in positives
+    vig += [f"- Note: {r['message']}" for r in reasons if r["severity"] == "info"]
+    icd = [f"{by_class[f['label']]['icd10']['code']} ({clinical_name(f['label'])})" for f in positives
            if by_class.get(f["label"], {}).get("icd10", {}).get("code")]
     if icd:
-        vig.append("- Codes ICD-10 indicatifs : " + ", ".join(icd))
-    vigilance = "\n".join(vig) or "- Aucun point de vigilance."
+        vig.append("- Indicative ICD-10 codes: " + ", ".join(icd))
+    vigilance = "\n".join(vig) or "- None."
 
-    body = {
-        "## Résumé": summary,
-        "## Observations image": obs,
-        "## Éléments cliniques": clinical,
-        "## Points de vigilance": vigilance,
-        "## Références": "\n".join(refs_lines) or "- (aucune)",
-        "## Avertissement": DISCLAIMER,
-    }
+    body = {SUMMARY: summary, IMAGE: obs, CLINICAL: clinical, ATTENTION: vigilance,
+            REFERENCES: "\n".join(refs_lines) or "- (none)", DISCLAIMER_H: DISCLAIMER}
     report = "\n\n".join(f"{h}\n{body[h]}" for h in REPORT_SECTIONS) + "\n"
     return report, cited
 
 
 def _minimal_report(error: str) -> str:
-    body = {h: "- (indisponible)" for h in REPORT_SECTIONS}
-    body["## Résumé"] = f"Le rapport n'a pas pu être généré ({error}). Relecture par un radiologue recommandée."
-    body["## Avertissement"] = DISCLAIMER
+    body = {h: "- (unavailable)" for h in REPORT_SECTIONS}
+    body[SUMMARY] = f"The report could not be generated ({error}). Review by a radiologist is recommended."
+    body[DISCLAIMER_H] = DISCLAIMER
     return "\n\n".join(f"{h}\n{body[h]}" for h in REPORT_SECTIONS) + "\n"
 
 
 # ------------------------------------------------------------------ LLM explainer
-LLM_SYSTEM = f"""Tu rédiges le compte rendu d'un assistant d'AIDE à l'analyse de radiographies thoraciques.
-Tu reçois UNIQUEMENT un JSON de preuves produit par d'autres agents. Règles strictes :
-1. Écris en français, en Markdown, avec EXACTEMENT ces 6 titres, dans cet ordre, sans autre titre :
+LLM_SYSTEM = f"""You write the report of a chest X-ray DECISION-SUPPORT assistant.
+You receive ONLY a JSON of evidence produced by other agents. Strict rules:
+1. Write in English, in Markdown, with EXACTLY these 6 headings, in this order, and no other heading:
 {chr(10).join(REPORT_SECTIONS)}
-2. N'utilise que les informations du JSON. N'invente aucun constat, chiffre, antécédent ou référence.
-3. Nomme chaque constat avec son nom français exact donné dans "names_fr" (ex. « épanchement pleural », jamais « pleurésie »).
-4. Si "decision" vaut "ok" : le Résumé présente les constats avec "above_threshold": true comme « probables », avec leur probabilité combinée, ou dit qu'aucun constat ne dépasse les seuils. N'écris PAS que le système « ne conclut pas ».
-   Si "decision" vaut "abstain" : le Résumé dit clairement que le système ne conclut pas, et pourquoi (d'après "reasons").
-5. Chaque élément de "reasons" (conflits, avertissements) apparaît dans « Points de vigilance », reformulé en français.
-6. Dans « Références », une ligne par référence fournie dans "references" : « - PMID: 12345678 — titre (journal, année) », en omettant le journal ou l'année s'ils sont vides. Aucun autre PMID.
-6b. N'écris jamais les noms de champs du JSON (p_image, p_fused, s_text, above_threshold…) : écris « probabilité image », « probabilité combinée », « seuil ». Arrondis les probabilités à 2 décimales.
-7. La section « ## Avertissement » contient exactement cette phrase : {DISCLAIMER}
-8. Ton prudent : jamais de diagnostic définitif, pas de conseil de traitement."""
+2. Use only the information in the JSON. Never invent a finding, number, history item or reference.
+3. Name each finding with its clinical name given in "names" (e.g. "Pleural effusion", never "pleurisy").
+4. If "decision" is "ok": the Summary presents the findings with "above_threshold": true as "probable", with their
+   combined probability, or says that no finding exceeds the thresholds. Do NOT write that the system does not conclude.
+   If "decision" is "abstain": the Summary says clearly that the system does not conclude, and why (from "reasons").
+5. Every item of "reasons" (conflicts, warnings) appears under "{ATTENTION[3:]}", rephrased in plain English.
+6. Under "{REFERENCES[3:]}", one line per reference given in "references": "- PMID: 12345678 — title (journal, year)",
+   leaving out the journal or the year when empty. No other PMID.
+7. Never write the JSON field names (p_image, p_fused, s_text, above_threshold…): write "image probability",
+   "combined probability", "threshold". Round probabilities to 2 decimals.
+8. The "{DISCLAIMER_H}" section contains exactly this sentence: {DISCLAIMER}
+9. Cautious tone: never a definitive diagnosis, no treatment advice."""
 
 
 def evidence(state: dict) -> dict:
@@ -149,7 +149,7 @@ def evidence(state: dict) -> dict:
         "guidelines": {lab: by_class[lab]["guideline"] for lab in relevant
                        if lab in by_class and by_class[lab].get("guideline")},
         "references": [r | {"about": lab} for lab in relevant if lab in by_class for r in by_class[lab]["refs"]],
-        "names_fr": {f["label"]: french_name(f["label"]) for f in (fused or {}).get("findings", [])},
+        "names": {f["label"]: clinical_name(f["label"]) for f in (fused or {}).get("findings", [])},
     }
 
 
@@ -169,8 +169,8 @@ def ground(report: str, allowed_pmids: set[str]) -> tuple[str, list[str]]:
     if unknown:
         report = "\n".join(l for l in report.splitlines()
                            if not (set(PMID_PATTERN.findall(l)) & unknown))
-    head, _, _ = report.partition("## Avertissement")                             # guard 3: disclaimer
-    report = f"{head.rstrip()}\n\n## Avertissement\n{DISCLAIMER}\n"
+    head, _, _ = report.partition(DISCLAIMER_H)                                   # guard 3: disclaimer
+    report = f"{head.rstrip()}\n\n{DISCLAIMER_H}\n{DISCLAIMER}\n"
     cited = list(dict.fromkeys(PMID_PATTERN.findall(report)))
     return report, cited
 
@@ -186,7 +186,7 @@ def make_llm():
 def llm_report(state: dict, client) -> tuple[str, list[str]]:
     ev = evidence(state)
     r = client.chat.completions.create(
-        model=os.environ.get("GROQ_MODEL", ""), temperature=0,
+        model=os.environ.get("GROQ_MODEL") or DEFAULT_MODEL, temperature=0,
         messages=[{"role": "system", "content": LLM_SYSTEM},
                   {"role": "user", "content": json.dumps(ev, ensure_ascii=False)}])
     return ground(r.choices[0].message.content or "", {ref["pmid"] for ref in ev["references"]})

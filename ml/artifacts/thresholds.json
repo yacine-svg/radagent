@@ -1,0 +1,14 @@
+{
+  "image": {
+    "Cardiomegaly": 0.3759,
+    "Effusion": 0.0678,
+    "Atelectasis": 0.1849,
+    "Lung Opacity": 0.1975
+  },
+  "fused": {
+    "Cardiomegaly": 0.3759,
+    "Effusion": 0.0678,
+    "Atelectasis": 0.1849,
+    "Lung Opacity": 0.1975
+  }
+}
