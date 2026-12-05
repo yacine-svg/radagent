@@ -80,6 +80,10 @@ with st.sidebar:
                  placeholder="e.g. 62-year-old woman, shortness of breath, history of CHF")
     st.selectbox("Patient (synthetic, optional)", ["—", *list_patient_ids()], key="patient")
     run_clicked = st.button("Analyse", type="primary")
+    st.checkbox("Also run the NIH second opinion", key="nih_auto",
+                help="Runs Ahmed's ResNet-18 (trained on NIH ChestX-ray14) on the same X-ray after each analysis. "
+                     "Its result is in the 'Second opinion (NIH model)' tab; it never changes the findings, "
+                     "the decision or the report.")
 
     with st.expander("Settings"):
         transport = st.radio("MCP transport", ["In-process (fast)", "stdio subprocesses"],
@@ -131,6 +135,10 @@ if run_clicked:
             st.exception(e)
             st.stop()
     st.session_state.final = final
+    if st.session_state.get("nih_auto"):
+        with st.spinner("Second opinion: running the NIH model…"):
+            st.session_state[f"nih_{final['case_id']}"] = asyncio.run(
+                nih_second_opinion(final["image_path"], final["case_id"]))
 
 
 # ------------------------------------------------------------------ empty state
