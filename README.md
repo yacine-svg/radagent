@@ -68,7 +68,7 @@ python -m agents.graph              # the 3 example cases in the terminal, check
 python -m pytest tests -q           # all tests
 ```
 
-The report is written by the LLM (Groq) when `GROQ_API_KEY` is set in `.env`, with a deterministic template as fallback. The text agent reads `data/text_cache.json` first (the analyses used in the evaluation), then calls Groq; without a key it falls back to the demo placeholder. The *Second opinion (NIH model)* tab runs Ahmed's ResNet-18 on demand; it never changes the findings, the decision or the report.
+The report is written by the LLM (Groq) when `GROQ_API_KEY` is set in `.env`, with a deterministic template as fallback. The text agent reads `data/text_cache.json` first (the analyses used in the evaluation), then calls Groq; without a key it falls back to the demo placeholder. With `GEMINI_API_KEY` set, a second LLM from another vendor (Gemini) checks every sentence of the LLM report against the evidence and removes unsupported ones (`agents/judge.py`); without it the step is skipped. The *Second opinion (NIH model)* tab runs Ahmed's ResNet-18 on demand; it never changes the findings, the decision or the report.
 
 ### Run it in the browser (GitHub Codespaces)
 
