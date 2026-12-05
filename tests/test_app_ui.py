@@ -35,5 +35,7 @@ def test_demo_case_end_to_end(case):
     at.button[0].click().run()
     assert not at.exception
     assert any(TITLE[case] in m.value for m in at.markdown)
-    assert len(at.tabs) == 5
+    assert len(at.tabs) == 6
+    assert "Second opinion (NIH model)" in [t.label for t in at.tabs]
+    assert any(b.label == "Run the NIH model on this X-ray" for b in at.button)   # on demand, not auto-run
     assert any("matches data contract" in s.value for s in at.success)
