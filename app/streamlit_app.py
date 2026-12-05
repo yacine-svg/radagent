@@ -24,7 +24,7 @@ except ImportError:
 
 import agents.graph as G                          # noqa: E402
 from app.agent_flow import flow_data, flow_html   # noqa: E402
-from app.render import (CSS, decision_html, finding_card_html, header_html,  # noqa: E402
+from app.render import (CSS, cast_html, decision_html, finding_card_html, header_html,  # noqa: E402
                         highlight_html, patient_html, pubmed_url, report_for_display, steps_html,
                         trace_html, trace_line)
 from contracts import CONTRACT_VERSION, DISCLAIMER, FinalState  # noqa: E402
@@ -37,6 +37,8 @@ DEMOS = {"— none —": None, "Agreement — cardiomegaly + CHF history": "agre
          "Conflict — warning (image 0.86, text says no)": "conflict",
          "Conflict — abstention (image 0.75, text says no)": "abstain"}
 IMG_WIDTH = 470
+INTRO_VIDEO = Path("app/static/intro.mp4")         # cartoon of the workflow (Google Flow)
+CAST_IMAGE = Path("app/static/agents_cast.jpg")
 
 st.set_page_config(page_title="RadAgent", page_icon="🩻", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
@@ -145,6 +147,18 @@ if run_clicked:
 final = st.session_state.get("final")
 if not final:
     st.markdown("#### How it works")
+    if INTRO_VIDEO.exists():
+        col_video, col_cast = st.columns([3, 2], gap="large")
+        with col_video:
+            st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
+            st.caption("The router (purple) receives a case: a chest X-ray and its clinical note.")
+        with col_cast:
+            if CAST_IMAGE.exists():
+                st.image(str(CAST_IMAGE))          # shrinks to the column
+            st.markdown("**Meet the agents**")
+            st.markdown(cast_html(), unsafe_allow_html=True)
+            st.caption("Illustration made with Google Flow. The real agents are Python functions "
+                       "in a LangGraph graph; open the ▶ Agent flow tab after a run to replay that run.")
     st.markdown(steps_html(), unsafe_allow_html=True)
     st.info("Pick a **demo case** in the left panel (or upload a frontal chest X-ray), then click **Analyse**.")
     st.markdown(f'<div class="ra-foot">{DISCLAIMER} · MSc prototype, Thème 3</div>', unsafe_allow_html=True)

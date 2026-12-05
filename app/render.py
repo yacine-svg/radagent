@@ -90,6 +90,10 @@ section[data-testid="stSidebar"] button[kind="primary"], section[data-testid="st
 .ra-step { background:#fff; border:1px solid var(--ra-line); border-radius:12px; padding:14px; }
 .ra-step b { display:block; color:var(--ra-ink); margin:6px 0 4px; }
 .ra-step span { color:var(--ra-muted); font-size:.85rem; }
+.ra-cast { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; margin:6px 0 2px; font-size:.85rem; }
+.ra-cast div { display:flex; align-items:baseline; gap:7px; color:var(--ra-muted); }
+.ra-cast b { color:var(--ra-ink); font-weight:600; }
+.ra-dot { width:11px; height:11px; border-radius:50%; flex:none; transform:translateY(1px); }
 .ra-num { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:.8rem;
           font-weight:700; background:#E0EDFB; color:var(--ra-blue); }
 .ra-decision { background:#fff; border:1px solid var(--ra-line); border-left:6px solid; border-radius:12px;
@@ -151,6 +155,19 @@ def steps_html() -> str:
     cards = "".join(f'<div class="ra-step"><div class="ra-num">{i}</div><b>{t}</b><span>{d}</span></div>'
                     for i, (t, d) in enumerate(steps, 1))
     return f'<div class="ra-steps">{cards}</div>'
+
+
+# The robots in app/static/intro.mp4 and agents_cast.jpg (generated with Google Flow): who is who.
+CAST = [("#8B5CF6", "Purple", "router"), ("#3B82F6", "Blue", "image agent"),
+        ("#EC4899", "Pink", "text agent"), ("#14B8A6", "Teal", "knowledge agent"),
+        ("#F97316", "Orange", "fusion"), ("#9CA3AF", "Grey", "critic"),
+        ("#22C55E", "Green", "report writer"), ("#FDBA74", "Cottages", "the 3 MCP servers")]
+
+
+def cast_html() -> str:
+    rows = "".join(f'<div><span class="ra-dot" style="background:{c}"></span><b>{who}</b>{role}</div>'
+                   for c, who, role in CAST)
+    return f'<div class="ra-cast">{rows}</div>'
 
 
 def decision_view(final: dict, names: dict | None = None) -> tuple[str, str, str]:
