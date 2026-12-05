@@ -24,6 +24,7 @@ except ImportError:
 
 import agents.graph as G                          # noqa: E402
 from app.agent_flow import flow_data, flow_html   # noqa: E402
+from app.report_pdf import report_pdf         # noqa: E402
 from app.render import (CSS, cast_html, decision_html, finding_card_html, header_html,  # noqa: E402
                         highlight_html, patient_html, pubmed_url, report_for_display, steps_html,
                         trace_html, trace_line)
@@ -125,42 +126,47 @@ if run_clicked:
     os.environ["RADAGENT_MCP"] = "inprocess" if transport.startswith("In-process") else ""
     os.environ["RADAGENT_EXPLAINER"] = "template" if explainer_mode.startswith("Template") else "llm"
 
-    with st.status("Agents at work…", expanded=True) as status:
-        def on_update(node, update):
-            for ev in update.get("trace", []):
-                st.markdown(trace_line(ev))
-        try:
-            final = asyncio.run(G.arun(inputs, sequential=not HAS_LANGGRAPH, on_update=on_update))
-            status.update(label=f"Done — decision: {final['decision']}", state="complete", expanded=False)
-        except Exception as e:                     # noqa: BLE001 — show it, don't crash the app
-            status.update(label="Run failed", state="error")
-            st.exception(e)
-            st.stop()
-    st.session_state.final = final
-    if st.session_state.get("nih_auto"):
-        with st.spinner("Second opinion: running the NIH model…"):
-            st.session_state[f"nih_{final['case_id']}"] = asyncio.run(
-                nih_second_opinion(final["image_path"], final["case_id"]))
+    col_run, col_video = st.columns([3, 2], gap="large")
+    video_slot = col_video.empty()                 # the cartoon plays only while the agents work
+    if INTRO_VIDEO.exists():
+        with video_slot.container():
+            st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
+            st.caption("Meanwhile, in agent town… (illustration made with Google Flow; "
+                       "the real steps are listed on the left)")
+    with col_run:
+        with st.status("Agents at work…", expanded=True) as status:
+            def on_update(node, update):
+                for ev in update.get("trace", []):
+                    st.markdown(trace_line(ev))
+            try:
+                final = asyncio.run(G.arun(inputs, sequential=not HAS_LANGGRAPH, on_update=on_update))
+                status.update(label=f"Done — decision: {final['decision']}", state="complete", expanded=False)
+            except Exception as e:                 # noqa: BLE001 — show it, don't crash the app
+                status.update(label="Run failed", state="error")
+                video_slot.empty()
+                st.exception(e)
+                st.stop()
+        st.session_state.final = final
+        if st.session_state.get("nih_auto"):
+            with st.spinner("Second opinion: running the NIH model…"):
+                st.session_state[f"nih_{final['case_id']}"] = asyncio.run(
+                    nih_second_opinion(final["image_path"], final["case_id"]))
+    video_slot.empty()
 
 
 # ------------------------------------------------------------------ empty state
 final = st.session_state.get("final")
 if not final:
     st.markdown("#### How it works")
-    if INTRO_VIDEO.exists():
-        col_video, col_cast = st.columns([3, 2], gap="large")
-        with col_video:
-            st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
-            st.caption("One case, start to finish (53 s): the router dispatches the X-ray and the note; three agents "
-                       "collect evidence from the MCP servers; fusion mixes it; the critic weighs it; the report "
-                       "is written by the LLM and checked by the Gemini judge.")
+    if CAST_IMAGE.exists():
+        col_cast_img, col_cast = st.columns([3, 2], gap="large")
+        with col_cast_img:
+            st.image(str(CAST_IMAGE))              # shrinks to the column
         with col_cast:
-            if CAST_IMAGE.exists():
-                st.image(str(CAST_IMAGE))          # shrinks to the column
             st.markdown("**Meet the agents**")
             st.markdown(cast_html(), unsafe_allow_html=True)
-            st.caption("Illustration made with Google Flow. The real agents are Python functions "
-                       "in a LangGraph graph; open the ▶ Agent flow tab after a run to replay that run.")
+            st.caption("Illustration made with Google Flow. Click **Analyse** to watch them at work; the real "
+                       "agents are Python functions in a LangGraph graph, replayed in the ▶ Agent flow tab.")
     st.markdown(steps_html(), unsafe_allow_html=True)
     st.info("Pick a **demo case** in the left panel (or upload a frontal chest X-ray), then click **Analyse**.")
     st.markdown(f'<div class="ra-foot">{DISCLAIMER} · MSc prototype, Thème 3</div>', unsafe_allow_html=True)
@@ -272,8 +278,17 @@ with tab_report:
         st.markdown(report_for_display(final["report_md"]))
     how = next((e["message"] for e in final["trace"] if e["node"] == "explainer"), "")
     st.caption(how)
-    st.download_button("Download report (.md)", final["report_md"], file_name=f"{final['case_id']}_report.md",
-                       mime="text/markdown")
+    try:
+        pdf = report_pdf(final, NAMES)
+    except Exception as e:                         # noqa: BLE001 — fall back to the Markdown file
+        pdf = None
+        st.caption(f"PDF export failed ({type(e).__name__}); the report is offered as Markdown instead.")
+    if pdf:
+        st.download_button("Download report (PDF)", pdf, file_name=f"{final['case_id']}_report.pdf",
+                           mime="application/pdf", type="primary")
+    else:
+        st.download_button("Download report (.md)", final["report_md"], file_name=f"{final['case_id']}_report.md",
+                           mime="text/markdown")
 
 with tab_evidence:
     by_class = final["knowledge"].get("by_class", {})

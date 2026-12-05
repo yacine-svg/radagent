@@ -25,7 +25,8 @@ def test_empty_page_renders():
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
     assert any("How it works" in m.value for m in at.markdown)
-    assert len(at.get("video")) == 1                                               # the Google Flow intro clip
+    assert len(at.get("video")) == 0                     # the cartoon plays only while a case is analysed
+    assert any("Meet the agents" in m.value for m in at.markdown)   # the lineup + colour key
 
 
 @pytest.mark.parametrize("case", list(DEMO))
@@ -41,3 +42,4 @@ def test_demo_case_end_to_end(case):
     assert any(b.label == "Run the NIH model on this X-ray" for b in at.button)   # on demand, not auto-run
     assert any(c.label == "Also run the NIH second opinion" and not c.value for c in at.checkbox)  # off by default
     assert any("matches data contract" in s.value for s in at.success)
+    assert len(at.get("video")) == 0                     # removed once the results are shown
