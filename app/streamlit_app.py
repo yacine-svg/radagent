@@ -24,7 +24,7 @@ except ImportError:
 
 import agents.graph as G                          # noqa: E402
 from app.agent_flow import flow_data, flow_html   # noqa: E402
-from app.render import (CSS, decision_html, finding_card_html, header_html,  # noqa: E402
+from app.render import (CSS, cast_html, decision_html, finding_card_html, header_html,  # noqa: E402
                         highlight_html, patient_html, pubmed_url, report_for_display, steps_html,
                         trace_html, trace_line)
 from contracts import CONTRACT_VERSION, DISCLAIMER, FinalState  # noqa: E402
@@ -37,6 +37,8 @@ DEMOS = {"— none —": None, "Agreement — cardiomegaly + CHF history": "agre
          "Conflict — warning (image 0.86, text says no)": "conflict",
          "Conflict — abstention (image 0.75, text says no)": "abstain"}
 IMG_WIDTH = 470
+INTRO_VIDEO = Path("app/static/intro.mp4")         # cartoon of the workflow (Google Flow)
+CAST_IMAGE = Path("app/static/agents_cast.jpg")
 
 st.set_page_config(page_title="RadAgent", page_icon="🩻", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
@@ -80,6 +82,10 @@ with st.sidebar:
                  placeholder="e.g. 62-year-old woman, shortness of breath, history of CHF")
     st.selectbox("Patient (synthetic, optional)", ["—", *list_patient_ids()], key="patient")
     run_clicked = st.button("Analyse", type="primary")
+    st.checkbox("Also run the NIH second opinion", key="nih_auto",
+                help="Runs Ahmed's ResNet-18 (trained on NIH ChestX-ray14) on the same X-ray after each analysis. "
+                     "Its result is in the 'Second opinion (NIH model)' tab; it never changes the findings, "
+                     "the decision or the report.")
 
     with st.expander("Settings"):
         transport = st.radio("MCP transport", ["In-process (fast)", "stdio subprocesses"],
@@ -131,12 +137,30 @@ if run_clicked:
             st.exception(e)
             st.stop()
     st.session_state.final = final
+    if st.session_state.get("nih_auto"):
+        with st.spinner("Second opinion: running the NIH model…"):
+            st.session_state[f"nih_{final['case_id']}"] = asyncio.run(
+                nih_second_opinion(final["image_path"], final["case_id"]))
 
 
 # ------------------------------------------------------------------ empty state
 final = st.session_state.get("final")
 if not final:
     st.markdown("#### How it works")
+    if INTRO_VIDEO.exists():
+        col_video, col_cast = st.columns([3, 2], gap="large")
+        with col_video:
+            st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
+            st.caption("One case, start to finish (53 s): the router dispatches the X-ray and the note; three agents "
+                       "collect evidence from the MCP servers; fusion mixes it; the critic weighs it; the report "
+                       "is written by the LLM and checked by the Gemini judge.")
+        with col_cast:
+            if CAST_IMAGE.exists():
+                st.image(str(CAST_IMAGE))          # shrinks to the column
+            st.markdown("**Meet the agents**")
+            st.markdown(cast_html(), unsafe_allow_html=True)
+            st.caption("Illustration made with Google Flow. The real agents are Python functions "
+                       "in a LangGraph graph; open the ▶ Agent flow tab after a run to replay that run.")
     st.markdown(steps_html(), unsafe_allow_html=True)
     st.info("Pick a **demo case** in the left panel (or upload a frontal chest X-ray), then click **Analyse**.")
     st.markdown(f'<div class="ra-foot">{DISCLAIMER} · MSc prototype, Thème 3</div>', unsafe_allow_html=True)

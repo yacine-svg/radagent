@@ -1,11 +1,12 @@
 """B6 tests: LLM explainer guards (fake Groq client) + app render helpers. No network, no Streamlit."""
 import types
+from pathlib import Path
 
 import pytest
 
 import agents.explainer as E
 import agents.graph as G
-from app.render import cited_refs, decision_banner, finding_label, highlight_html, report_for_display, trace_line
+from app.render import CAST, cast_html, cited_refs, decision_banner, finding_label, highlight_html, report_for_display, trace_line
 from contracts import DISCLAIMER, REPORT_SECTIONS, FinalState
 
 
@@ -150,3 +151,13 @@ def test_flow_html_embeds_data_safely():
     from app.agent_flow import flow_html
     page = flow_html({"x": "</script><script>alert(1)</script>"})
     assert page.count("</script>") == 1 and "__DATA__" not in page
+
+
+def test_cast_key_names_every_agent_and_the_intro_assets_exist():
+    html = cast_html()
+    for role in ("router", "image agent", "text agent", "knowledge agent", "fusion", "critic", "report writer"):
+        assert role in html
+    assert html.count('class="ra-dot"') == len(CAST)
+    root = Path(__file__).resolve().parent.parent
+    assert (root / "app/static/intro.mp4").stat().st_size < 5_000_000          # small enough for git
+    assert (root / "app/static/agents_cast.jpg").exists()

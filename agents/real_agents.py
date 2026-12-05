@@ -53,9 +53,22 @@ def _placeholder_analysis(text: str) -> dict:
     return {**empty_text_result(), "analyzed_text": norm}
 
 
+def _cached(text: str) -> dict | None:
+    """data/text_cache.json (built by scripts.build_text_cache): the exact analyses used in the evaluation."""
+    path = ROOT / "data" / "text_cache.json"
+    if not path.exists() or importlib.util.find_spec("ml.text_nlp") is None:
+        return None
+    from ml.text_nlp import clean
+    hit = json.loads(path.read_text(encoding="utf-8")).get(clean(text))
+    return copy.deepcopy(hit) if hit and not hit.get("error") else None
+
+
 def _analyze(text: str) -> tuple[dict, str]:
     if importlib.util.find_spec("ml.text_nlp") is None:
         return _placeholder_analysis(text), "placeholder analysis (ml/text_nlp.py not merged yet)"
+    hit = _cached(text)
+    if hit is not None:
+        return hit, "LLM analysis (cached)"
     if not os.environ.get("GROQ_API_KEY"):
         return _placeholder_analysis(text), "placeholder analysis (GROQ_API_KEY not set)"
     from ml.text_nlp import analyze_text
