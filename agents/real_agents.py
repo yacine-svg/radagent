@@ -63,6 +63,9 @@ def _cached(text: str) -> dict | None:
     return copy.deepcopy(hit) if hit and not hit.get("error") else None
 
 
+TEXT_RETRIES = 2                                   # extra attempts when the LLM call fails
+
+
 def _analyze(text: str) -> tuple[dict, str]:
     if importlib.util.find_spec("ml.text_nlp") is None:
         return _placeholder_analysis(text), "placeholder analysis (ml/text_nlp.py not merged yet)"
@@ -72,7 +75,13 @@ def _analyze(text: str) -> tuple[dict, str]:
     if not os.environ.get("GROQ_API_KEY"):
         return _placeholder_analysis(text), "placeholder analysis (GROQ_API_KEY not set)"
     from ml.text_nlp import analyze_text
-    return analyze_text(text), "LLM analysis (Groq)"
+    result = analyze_text(text)
+    for attempt in range(1, TEXT_RETRIES + 1):    # Groq sometimes returns an empty JSON answer: ask again
+        if not result.get("error"):
+            break
+        time.sleep(0.5 * attempt)
+        result = analyze_text(text)
+    return result, "LLM analysis (Groq)"
 
 
 @safe_node("text_agent", _text_failed)
