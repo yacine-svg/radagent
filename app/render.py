@@ -161,7 +161,8 @@ def steps_html() -> str:
 CAST = [("#8B5CF6", "Purple", "router"), ("#3B82F6", "Blue", "image agent"),
         ("#EC4899", "Pink", "text agent"), ("#14B8A6", "Teal", "knowledge agent"),
         ("#F97316", "Orange", "fusion"), ("#9CA3AF", "Grey", "critic"),
-        ("#22C55E", "Green", "report writer"), ("#FDBA74", "Cottages", "the 3 MCP servers")]
+        ("#22C55E", "Green", "report writer"), ("#FDBA74", "Cottages", "the 3 MCP servers"),
+        ("#E5E7EB", "Cloud", "the Groq LLM"), ("#FACC15", "Gold star", "the Gemini judge")]
 
 
 def cast_html() -> str:

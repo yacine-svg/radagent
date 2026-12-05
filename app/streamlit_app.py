@@ -151,7 +151,9 @@ if not final:
         col_video, col_cast = st.columns([3, 2], gap="large")
         with col_video:
             st.video(str(INTRO_VIDEO), loop=True, autoplay=True, muted=True)
-            st.caption("The router (purple) receives a case: a chest X-ray and its clinical note.")
+            st.caption("One case, start to finish (53 s): the router dispatches the X-ray and the note; three agents "
+                       "collect evidence from the MCP servers; fusion mixes it; the critic weighs it; the report "
+                       "is written by the LLM and checked by the Gemini judge.")
         with col_cast:
             if CAST_IMAGE.exists():
                 st.image(str(CAST_IMAGE))          # shrinks to the column
