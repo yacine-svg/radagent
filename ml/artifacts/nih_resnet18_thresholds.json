@@ -1,0 +1,10 @@
+{
+  "source": "Ahmed's NIH ChestX-ray14 validation split (F1-optimal), resnet18_5cls_summary.json",
+  "image": {
+    "Infiltration": 0.3432,
+    "Effusion": 0.5255,
+    "Atelectasis": 0.4129,
+    "Nodule": 0.3289,
+    "Mass": 0.3553
+  }
+}

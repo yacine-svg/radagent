@@ -44,6 +44,24 @@ st.markdown(header_html("DenseNet-121 fine-tuned on Indiana" if IMAGE_IS_REAL el
                         CONTRACT_VERSION, DISCLAIMER), unsafe_allow_html=True)
 
 
+async def nih_second_opinion(image_path: str, case_id: str) -> dict:
+    """Ahmed's NIH ResNet-18 through the vision-server (MCP), for the 'Second opinion' tab."""
+    from mcp import Client
+    from agents.mcp_client import target, tool_output
+    try:
+        async with Client(target("vision")) as c:
+            pred = tool_output(await c.call_tool("classify_image_nih", {"image_path": image_path}))
+            flagged = [f["label"] for f in pred["findings"] if f["above_threshold"]]
+            labels = flagged or [max(pred["findings"], key=lambda f: f["prob"])["label"]]
+            heatmaps = {}
+            for label in labels:
+                heatmaps[label] = tool_output(await c.call_tool(
+                    "gradcam_nih", {"image_path": image_path, "label": label, "case_id": case_id}))
+        return {"pred": pred, "heatmaps": heatmaps, "error": None}
+    except Exception as e:                                         # noqa: BLE001 — shown in the tab
+        return {"pred": None, "heatmaps": {}, "error": f"{type(e).__name__}: {e}"}
+
+
 # ------------------------------------------------------------------ sidebar: inputs
 def load_demo():
     case = DEMOS[st.session_state.demo]
@@ -132,8 +150,9 @@ for r in final["reasons"]:
     if r["severity"] in ("abstain", "warning"):
         st.caption(f"**{r['code']}** — {r['message']}")
 
-tab_flow, tab_analysis, tab_report, tab_evidence, tab_trace = st.tabs(
-    ["▶ Agent flow", "Analysis", "Report", f"Evidence ({len(final['citations'])} cited)", "Agent trace"])
+tab_flow, tab_analysis, tab_second, tab_report, tab_evidence, tab_trace = st.tabs(
+    ["▶ Agent flow", "Analysis", "Second opinion (NIH model)", "Report",
+     f"Evidence ({len(final['citations'])} cited)", "Agent trace"])
 
 with tab_flow:
     components.html(flow_html(flow_data(final, NAMES)), height=590)
@@ -181,6 +200,48 @@ with tab_analysis:
             else:
                 st.caption("No clinical text given: image evidence only.")
             st.markdown(patient_html(final.get("patient")), unsafe_allow_html=True)
+
+with tab_second:
+    st.markdown("##### Second opinion: ResNet-18 trained on NIH ChestX-ray14 (Ahmed)")
+    st.caption("A second image model, trained on a different dataset (NIH, 50k images) with its own classes. "
+               "It is shown for comparison only: it does not change the findings, the decision or the report.")
+    key = f"nih_{final['case_id']}"
+    if key not in st.session_state:
+        if st.button("Run the NIH model on this X-ray", type="primary"):
+            with st.spinner("Loading the NIH model and scoring the image…"):
+                st.session_state[key] = asyncio.run(nih_second_opinion(final["image_path"], final["case_id"]))
+            st.rerun()
+    else:
+        nih = st.session_state[key]
+        if nih["error"]:
+            st.error(f"NIH model failed: {nih['error']}")
+        else:
+            left, right = st.columns([5, 6], gap="large")
+            with left:
+                cams = {k: v for k, v in nih["heatmaps"].items() if Path(v).exists()}
+                views = {"X-ray": final["image_path"]} | {f"Grad-CAM · {k}": v for k, v in cams.items()}
+                view = st.radio("NIH view", list(views), index=1 if len(views) > 1 else 0, horizontal=True,
+                                label_visibility="collapsed")
+                if Path(views[view]).exists():
+                    st.image(views[view], width=IMG_WIDTH)
+            with right:
+                st.markdown(f"**{nih['pred']['model']}**")
+                for f in sorted(nih["pred"]["findings"], key=lambda f: -f["prob"]):
+                    flag = " · above its NIH threshold" if f["above_threshold"] else ""
+                    st.progress(f["prob"], text=f"{f['label']}: {f['prob']:.2f}{flag}")
+                st.caption("Thresholds were tuned on NIH validation images; on Indiana X-rays they flag too often "
+                           "(especially Infiltration and Nodule). Read the probabilities rather than the flags.")
+
+                main = {f["label"]: f["prob"] for f in final["image_result"].get("findings", [])}
+                both = [f for f in nih["pred"]["findings"] if f["label"] in main]
+                if both:
+                    st.markdown("##### Where the two models can be compared")
+                    st.table([{"Finding": clinical_name(f["label"]),
+                               "Main model (Indiana DenseNet)": f"{main[f['label']]:.2f}",
+                               "NIH ResNet-18": f"{f['prob']:.2f}"} for f in both])
+                    st.caption("Only the classes both models predict. Main-model values are calibrated "
+                               "probabilities; NIH values are raw model scores, so compare direction more than "
+                               "exact numbers. NIH 'Infiltration' is not the same label as Indiana 'Lung Opacity'.")
 
 with tab_report:
     with st.container(border=True):

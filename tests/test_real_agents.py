@@ -101,6 +101,7 @@ def test_uses_A_text_module_when_present(monkeypatch):
                 "suspected": {c: "absent" for c in CLASSES}}
     mod = fake_module("ml.text_nlp", analyze_text=analyze_text)
     monkeypatch.setitem(sys.modules, "ml.text_nlp", mod)
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")        # the fake module never calls Groq
     final = G.run_sequential(inputs("agreement"))
     FinalState.model_validate(final)
     assert real_trace(final)["text_agent"].startswith("LLM analysis")
@@ -111,11 +112,23 @@ def test_text_failure_keeps_the_patient(monkeypatch):
     def analyze_text(text, model=None):
         raise TimeoutError("groq timeout")
     monkeypatch.setitem(sys.modules, "ml.text_nlp", fake_module("ml.text_nlp", analyze_text=analyze_text))
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")
     final = G.run_sequential(inputs("agreement"))
     FinalState.model_validate(final)
     assert final["text_result"]["error"] == "TimeoutError: groq timeout"
     assert final["patient"]["found"]
     assert "text_failed" in {r["code"] for r in final["reasons"]}
+
+
+def test_no_groq_key_falls_back_to_placeholder(monkeypatch):
+    def analyze_text(text, model=None):
+        raise AssertionError("must not be called without GROQ_API_KEY")
+    monkeypatch.setitem(sys.modules, "ml.text_nlp", fake_module("ml.text_nlp", analyze_text=analyze_text))
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    final = G.run_sequential(inputs("agreement"))
+    FinalState.model_validate(final)
+    assert "GROQ_API_KEY not set" in real_trace(final)["text_agent"]
+    assert final["text_result"]["error"] is None
 
 
 def test_knowledge_agent_over_real_stdio(monkeypatch):
