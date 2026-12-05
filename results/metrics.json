@@ -1,0 +1,148 @@
+{
+  "run": {
+    "date": "2026-12-05",
+    "split": "test",
+    "studies": 738,
+    "seed": 42,
+    "bootstrap": 2000,
+    "beta": null,
+    "text_cache": false,
+    "classes": [
+      "Cardiomegaly",
+      "Effusion",
+      "Atelectasis",
+      "Lung Opacity"
+    ]
+  },
+  "macro": {
+    "AUC": 0.8575520114061471,
+    "AP": 0.3728740452313276,
+    "F1": 0.4184342073297923,
+    "sensitivity": 0.5429155782786186,
+    "specificity": 0.9217573171569953
+  },
+  "per_class": [
+    {
+      "class": "Cardiomegaly",
+      "positives": 71,
+      "n": 738,
+      "prevalence": 0.09620596205962059,
+      "AUC": 0.9294402094727283,
+      "AUC_CI_low": 0.9035358717517894,
+      "AUC_CI_high": 0.9518404699513049,
+      "AP": 0.5625393412255464,
+      "ECE_raw": 0.15320067750677505,
+      "ECE_calibrated": 0.01429891606459667,
+      "threshold": 0.3759,
+      "TP": 35,
+      "FP": 22,
+      "FN": 36,
+      "TN": 645,
+      "sensitivity": 0.49295774647887325,
+      "specificity": 0.967016491754123,
+      "PPV": 0.6140350877192983,
+      "F1": 0.546875
+    },
+    {
+      "class": "Effusion",
+      "positives": 28,
+      "n": 738,
+      "prevalence": 0.037940379403794036,
+      "AUC": 0.929476861167002,
+      "AUC_CI_low": 0.8898142763712581,
+      "AUC_CI_high": 0.9623436003622361,
+      "AP": 0.3720187373041091,
+      "ECE_raw": 0.09534078590785908,
+      "ECE_calibrated": 0.012233494411095945,
+      "threshold": 0.0678,
+      "TP": 21,
+      "FP": 74,
+      "FN": 7,
+      "TN": 636,
+      "sensitivity": 0.75,
+      "specificity": 0.895774647887324,
+      "PPV": 0.22105263157894736,
+      "F1": 0.34146341463414637
+    },
+    {
+      "class": "Atelectasis",
+      "positives": 58,
+      "n": 738,
+      "prevalence": 0.07859078590785908,
+      "AUC": 0.7975405679513186,
+      "AUC_CI_low": 0.7311335689740376,
+      "AUC_CI_high": 0.854349862238568,
+      "AP": 0.2745559383374642,
+      "ECE_raw": 0.2144735772357724,
+      "ECE_calibrated": 0.014079456929813062,
+      "threshold": 0.1849,
+      "TP": 28,
+      "FP": 55,
+      "FN": 30,
+      "TN": 625,
+      "sensitivity": 0.4827586206896552,
+      "specificity": 0.9191176470588235,
+      "PPV": 0.3373493975903614,
+      "F1": 0.3971631205673759
+    },
+    {
+      "class": "Lung Opacity",
+      "positives": 74,
+      "n": 738,
+      "prevalence": 0.1002710027100271,
+      "AUC": 0.7737504070335396,
+      "AUC_CI_low": 0.7161959621903972,
+      "AUC_CI_high": 0.8262105875225341,
+      "AP": 0.28238216405819083,
+      "ECE_raw": 0.21974756097560977,
+      "ECE_calibrated": 0.025277111711430007,
+      "threshold": 0.1975,
+      "TP": 33,
+      "FP": 63,
+      "FN": 41,
+      "TN": 601,
+      "sensitivity": 0.44594594594594594,
+      "specificity": 0.9051204819277109,
+      "PPV": 0.34375,
+      "F1": 0.38823529411764707
+    }
+  ],
+  "ablation": [
+    {
+      "class": "Cardiomegaly",
+      "AUC_image": 0.9294402094727283
+    },
+    {
+      "class": "Effusion",
+      "AUC_image": 0.929476861167002
+    },
+    {
+      "class": "Atelectasis",
+      "AUC_image": 0.7975405679513186
+    },
+    {
+      "class": "Lung Opacity",
+      "AUC_image": 0.7737504070335396
+    }
+  ],
+  "system": {
+    "studies": 738,
+    "abstained": 1,
+    "abstention_rate": 0.0013550135501355014,
+    "per_label_accuracy_answered": 0.8897557666214383,
+    "per_label_accuracy_abstained": 0.25,
+    "exact_match_answered": 0.7299864314789688,
+    "per_label_accuracy_all_negative_baseline": 0.9217479674796748,
+    "reasons": {
+      "no_text": 738,
+      "all_uncertain": 1
+    },
+    "conflicts": 0
+  },
+  "dropped_classes": {
+    "Nodule": {
+      "val_AUC": 0.5641364902506965,
+      "val_positives": 20
+    }
+  }
+}
