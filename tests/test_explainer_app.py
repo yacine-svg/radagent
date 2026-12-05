@@ -176,6 +176,9 @@ def test_flow_shows_the_gemini_judge_only_when_it_checked_the_report():
 
 def test_report_pdf_for_every_demo_case_even_without_image_files():
     import json
+
+    import pytest
+    pytest.importorskip("reportlab")               # the 'contract' CI job installs only the contract deps
     from app.report_pdf import report_pdf
     root = Path(__file__).resolve().parent.parent
     for case in ("agreement", "conflict_warning", "abstain"):
