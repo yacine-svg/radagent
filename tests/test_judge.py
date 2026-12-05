@@ -84,3 +84,28 @@ def test_headings_and_short_quotes_are_never_removed():
     report = llm_report_with()
     patched, removed = J._remove(report, [REPORT_SECTIONS[0], "short", "not in the report at all."])
     assert removed == 0 and patched.count("## ") == report.count("## ")
+
+
+class FakeGoogleError(Exception):
+    def __init__(self, code, status, message):
+        super().__init__(message)
+        self.code, self.status, self.message = code, status, message
+
+
+def test_quota_on_the_first_model_retries_the_fallback_model(monkeypatch):
+    tried = []
+
+    def generate_content(model, contents, config):
+        tried.append(model)
+        if len(tried) == 1:
+            raise FakeGoogleError(429, "RESOURCE_EXHAUSTED", "Quota exceeded for this model")
+        return types.SimpleNamespace(text=json.dumps({"checked": 5, "unsupported": []}))
+    gemini = types.SimpleNamespace(models=types.SimpleNamespace(generate_content=generate_content))
+    final, ev = run(monkeypatch, llm_report_with(), gemini)
+    assert tried == [J.DEFAULT_MODEL, *J.FALLBACK_MODELS] and "all supported" in ev["message"]
+
+
+def test_bad_key_is_not_retried_and_the_trace_says_why(monkeypatch):
+    err = FakeGoogleError(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.")
+    final, ev = run(monkeypatch, llm_report_with(), fake_gemini(error=err))
+    assert "Gemini judge unavailable (FakeGoogleError 400 INVALID_ARGUMENT: API key not valid" in ev["message"]

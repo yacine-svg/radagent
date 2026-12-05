@@ -67,14 +67,33 @@ def _remove(report: str, sentences: list[str]) -> tuple[str, int]:
     return body + sep + tail, removed
 
 
+# Tried in order after GEMINI_MODEL / DEFAULT_MODEL when Google answers "model not found" (404) or
+# "quota exhausted" (429): free-tier quotas are per model, so a second model often still answers.
+FALLBACK_MODELS = ("gemini-3.1-flash-lite",)
+
+
+def _generate(client, contents: str, config: dict):
+    models = list(dict.fromkeys([os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL, *FALLBACK_MODELS]))
+    for i, model in enumerate(models):
+        try:
+            return client.models.generate_content(model=model, contents=contents, config=config)
+        except Exception as e:                                           # noqa: BLE001 — retried or re-raised
+            if getattr(e, "code", None) not in (404, 429) or i == len(models) - 1:
+                raise
+
+
+def why(e: Exception) -> str:
+    """Short, safe reason for the trace: class, HTTP code, Google status and the start of the message."""
+    parts = [type(e).__name__, str(getattr(e, "code", "") or ""), str(getattr(e, "status", "") or "")]
+    msg = str(getattr(e, "message", "") or "").replace(";", ",").replace("\n", " ").strip()
+    return " ".join(x for x in parts if x) + (f": {msg[:90]}" if msg else "")
+
+
 def judge_report(report: str, ev: dict, client, ground, allowed_pmids: set[str]) -> tuple[str | None, str]:
     """Returns (new report or None to keep / fall back, trace note).
     new report = None and note starting with 'fallback' -> the caller uses the template report."""
-    r = client.models.generate_content(
-        model=os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL,
-        contents=json.dumps({"evidence": ev, "report": _checkable(report)}, ensure_ascii=False),
-        config={"system_instruction": JUDGE_SYSTEM, "temperature": 0, "response_mime_type": "application/json"},
-    )
+    r = _generate(client, json.dumps({"evidence": ev, "report": _checkable(report)}, ensure_ascii=False),
+                  {"system_instruction": JUDGE_SYSTEM, "temperature": 0, "response_mime_type": "application/json"})
     out = json.loads(r.text or "{}")
     flagged = [u.get("sentence", "") for u in out.get("unsupported", []) if isinstance(u, dict)]
     checked = int(out.get("checked") or 0)
