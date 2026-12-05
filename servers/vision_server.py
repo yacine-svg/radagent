@@ -7,7 +7,9 @@ the image agent turns into image_result.error (contract §4): the server itself 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from contracts import VisionPrediction, heatmap_path
+from pydantic import BaseModel, ConfigDict
+
+from contracts import ImageFinding, VisionPrediction, heatmap_path, label_slug
 
 mcp = MCPServer("vision-server", instructions="Chest X-ray findings (DenseNet-121) and Grad-CAM heatmaps.")
 
@@ -33,6 +35,39 @@ def gradcam(image_path: str, label: str, case_id: str) -> str:
         return _vision().gradcam(image_path, label, heatmap_path(case_id, label))
     except Exception as e:                     # noqa: BLE001
         raise ToolError(f"gradcam failed: {type(e).__name__}: {e}") from e
+
+
+# ------------------------------------------------------------------ second opinion (Ahmed's NIH model)
+class NihPrediction(BaseModel):
+    """Like VisionPrediction, but with the NIH model's own 5 classes. Shown in the app only:
+    it never reaches fusion, the critic or the report (its classes are not the contract's)."""
+    model_config = ConfigDict(extra="forbid")
+    findings: list[ImageFinding]
+    model: str
+
+
+def nih_heatmap_path(case_id: str, label: str) -> str:
+    return f"outputs/{case_id}/nih_cam_{label_slug(label)}.png"
+
+
+@mcp.tool()
+def classify_image_nih(image_path: str) -> NihPrediction:
+    """Second opinion: probabilities from Ahmed's ResNet-18 trained on NIH ChestX-ray14."""
+    try:
+        from ml.vision_nih import predict_nih
+        return NihPrediction.model_validate(predict_nih(image_path))
+    except Exception as e:                     # noqa: BLE001
+        raise ToolError(f"classify_image_nih failed: {type(e).__name__}: {e}") from e
+
+
+@mcp.tool()
+def gradcam_nih(image_path: str, label: str, case_id: str) -> str:
+    """Grad-CAM of the NIH model for one of its classes (outputs/<case_id>/nih_cam_<label>.png)."""
+    try:
+        from ml.vision_nih import gradcam_nih as _cam
+        return _cam(image_path, label, nih_heatmap_path(case_id, label))
+    except Exception as e:                     # noqa: BLE001
+        raise ToolError(f"gradcam_nih failed: {type(e).__name__}: {e}") from e
 
 
 if __name__ == "__main__":
