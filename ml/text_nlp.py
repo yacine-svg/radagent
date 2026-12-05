@@ -131,3 +131,60 @@ def analyze_text(text: str, model: str | None = None, client=None) -> dict:
         return result
     except Exception as e:                                               # noqa: BLE001
         return _empty(error=f"{type(e).__name__}: {e}")                  # contract §5: as empty + error
+
+
+# ------------------------------------------------------------------ batch mode (evaluation cache only)
+BATCH_FORMAT = """
+
+BATCH MODE. The user message is a JSON list of {"id", "text"} indications. Apply the rules above to EACH
+text independently and return ONLY this compact JSON, one entry per id, in any order:
+{"results": [{"id": "<id>", "entities": [["<exact words>", "symptom|history|finding", <negated true|false>]],
+              "positive": ["<class>", ...], "negated": ["<class>", ...]}]}
+Classes not listed in positive or negated are absent. Use only these class names: """
+
+
+def analyze_batch(texts: list[str], model: str | None = None, client=None) -> list[dict]:
+    """Same rules as analyze_text, several indications per call (Groq's daily token limit makes one call per
+    text too slow for the evaluation). Each result goes through the same checks as analyze_text: entities
+    located verbatim (else dropped), classes from CLASSES only, TextResult validation. Never raises: a text
+    the model skipped or garbled gets an error result, and scripts.build_text_cache retries it."""
+    cleaned = [clean(t) for t in texts]
+    out = [_empty() if not c else None for c in cleaned]
+    todo = [(i, c) for i, c in enumerate(cleaned) if c]
+    if not todo:
+        return out
+    try:
+        client = client or _client()
+        response = client.chat.completions.create(
+            model=model or os.environ.get("GROQ_MODEL") or DEFAULT_MODEL,
+            messages=[{"role": "system", "content": _system_prompt() + BATCH_FORMAT + ", ".join(CLASSES)},
+                      {"role": "user", "content": json.dumps([{"id": str(i), "text": c} for i, c in todo])}],
+            temperature=0.0,
+            max_tokens=4000,
+            response_format={"type": "json_object"},
+        )
+        rows = {str(r.get("id")): r for r in json.loads(response.choices[0].message.content).get("results", [])
+                if isinstance(r, dict)}
+    except Exception as e:                                               # noqa: BLE001
+        err = f"{type(e).__name__}: {e}"
+        for i, _ in todo:
+            out[i] = _empty(error=err)
+        return out
+    for i, c in todo:
+        r = rows.get(str(i))
+        if r is None:
+            out[i] = _empty(error="missing from the batch answer")
+            continue
+        try:
+            pos = set(r.get("positive") or []) & set(CLASSES)
+            neg = (set(r.get("negated") or []) & set(CLASSES)) - pos
+            ents = [{"text": e[0], "type": e[1], "negated": e[2]} for e in (r.get("entities") or [])
+                    if isinstance(e, list) and len(e) == 3]
+            result = {"analyzed_text": c, "entities": _locate(ents, c),
+                      "suspected": {k: "positive" if k in pos else "negated" if k in neg else "absent" for k in CLASSES},
+                      "history_used": False, "error": None}
+            TextResult.model_validate(result)
+            out[i] = result
+        except Exception as e:                                           # noqa: BLE001
+            out[i] = _empty(error=f"{type(e).__name__}: {e}")
+    return out

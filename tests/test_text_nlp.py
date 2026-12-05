@@ -46,3 +46,27 @@ def test_empty_text_and_signal():
     TextResult.model_validate(r)
     assert r["error"] is None and r["analyzed_text"] == ""
     assert to_signal({CLASSES[0]: "negated"}) == {c: (-1 if c == CLASSES[0] else 0) for c in CLASSES}
+
+
+def test_batch_mode_checks_each_text_like_single_mode():
+    from ml.text_nlp import analyze_batch
+    texts = ["XXXX-year-old woman, History of CHF", "  ", "Cough. No effusion.", "Chest pain"]
+    llm = {"results": [
+        {"id": "0", "entities": [["history of CHF", "history", False], ["pneumonia", "finding", False]],
+         "positive": [CLASSES[0], "NotAClass"], "negated": []},
+        {"id": "2", "entities": [["effusion", "finding", True]], "positive": [], "negated": [CLASSES[1]]}]}
+    out = analyze_batch(texts, client=FakeClient(llm))
+    assert len(out) == 4
+    for r in out:
+        TextResult.model_validate(r)
+    assert [e["text"] for e in out[0]["entities"]] == ["History of CHF"]          # verbatim, invented one dropped
+    assert out[0]["suspected"][CLASSES[0]] == "positive"
+    assert out[1]["analyzed_text"] == "" and out[1]["error"] is None             # empty text, no call needed
+    assert out[2]["suspected"][CLASSES[1]] == "negated" and out[2]["entities"][0]["negated"] is True
+    assert out[3]["error"] == "missing from the batch answer"                    # skipped by the model -> retried later
+
+
+def test_batch_mode_bad_answer_is_an_error_for_every_text():
+    from ml.text_nlp import analyze_batch
+    out = analyze_batch(["Cough", "Dyspnea"], client=FakeClient("not json"))
+    assert all(r["error"] for r in out)
