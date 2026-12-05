@@ -192,6 +192,23 @@ def llm_report(state: dict, client) -> tuple[str, list[str]]:
     return ground(r.choices[0].message.content or "", {ref["pmid"] for ref in ev["references"]})
 
 
+def _judge(state: dict, report: str, cited: list[str]) -> tuple[str, list[str], str]:
+    """Gemini faithfulness judge (agents/judge.py). Never raises; keeps the report when unavailable."""
+    from agents import judge
+    try:
+        client = judge.make_judge()
+        if client is None:
+            return report, cited, ""
+        ev = evidence(state)
+        new, note = judge.judge_report(report, ev, client, ground, {ref["pmid"] for ref in ev["references"]})
+        if new is None:                                   # judge rejected most of it: deterministic template
+            report, cited = build_template_report(state)
+            return report, cited, note
+        return new, list(dict.fromkeys(PMID_PATTERN.findall(new))), note
+    except Exception as e:                               # noqa: BLE001 — the report stands without the judge
+        return report, cited, f"Gemini judge unavailable ({type(e).__name__})"
+
+
 def explainer(state: dict) -> dict:
     t0 = time.perf_counter()
     how = "template"
@@ -206,7 +223,12 @@ def explainer(state: dict) -> dict:
                 report, cited = build_template_report(state)
         else:
             report, cited = build_template_report(state)
-        msg = f"Report written ({how}) — {len(cited)} reference(s) cited"
+        note = ""
+        if how == "LLM":                                  # independent check of the LLM's sentences
+            report, cited, note = _judge(state, report, cited)
+            if note.startswith("fallback"):
+                how = "template (judge fallback)"
+        msg = f"Report written ({how}) — {len(cited)} reference(s) cited" + (f"; {note}" if note else "")
     except Exception as e:                               # noqa: BLE001 — AGENTS.md 6.1
         report, cited = _minimal_report(f"{type(e).__name__}: {e}"), []
         msg = f"FAILED — minimal report returned ({type(e).__name__})"

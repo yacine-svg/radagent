@@ -16,6 +16,7 @@ tabulate
 
 # LLM
 groq
+google-genai             # optional Gemini faithfulness judge (agents/judge.py)
 python-dotenv
 
 # Person B — agents, MCP, app
