@@ -14,6 +14,12 @@ def _event(final: dict, node: str) -> dict:
     return next((e for e in final.get("trace", []) if e["node"] == node), {})
 
 
+def _judge_note(message: str) -> dict:
+    """The Gemini judge's note, from the explainer trace line (agents/explainer.py appends it after '; ')."""
+    note = next((part.strip() for part in message.split("; ") if "Gemini judge" in part), "")
+    return {"ran": bool(note) and "unavailable" not in note, "note": note}
+
+
 def flow_data(final: dict, names: dict | None = None) -> dict:
     names = names or {}
     img, txt = final["image_result"], final["text_result"]
@@ -42,6 +48,7 @@ def flow_data(final: dict, names: dict | None = None) -> dict:
                    "blocking": [r["code"] for r in reasons if r["severity"] == "abstain"],
                    "warnings": [r["code"] for r in reasons if r["severity"] == "warning"]},
         "explainer": {"llm": explainer.get("tool") == "groq", "cited": len(final.get("citations", []))},
+        "judge": _judge_note(explainer.get("message", "")),
         "positives": [names.get(f["label"], f["label"]) for f in fused if f["above_threshold"]],
     }
 
@@ -96,7 +103,8 @@ svg{width:100%;height:auto;display:block}
  <path class="edge" id="e-critic-explainer" d="M910,288 L910,372"/>
  <path class="edge" id="e-critic-abstain" d="M910,232 L910,148"/>
  <path class="edge" id="e-abstain-explainer" d="M970,120 C1048,120 1048,400 970,400"/>
- <path class="edge mcp" id="e-explainer-llm" d="M910,428 L910,454"/>
+ <path class="edge mcp" id="e-explainer-llm" d="M890,428 L850,455"/>
+ <path class="edge mcp" id="e-explainer-judge" d="M930,428 L975,455"/>
  <g id="nodes"></g><g id="packets"></g>
 </svg>
 <div class="legend"><span>▢ agent (LangGraph node)</span><span>┅ MCP tool call</span><span>● message between agents</span></div>
@@ -117,7 +125,7 @@ const NODES = {
 };
 const CHIPS = {
   "image-mcp":{x:590,y:104,t:"vision-server"}, "text-mcp":{x:590,y:244,t:"patient-server"},
-  "knowledge-mcp":{x:590,y:384,t:"knowledge-server"}, "llm":{x:910,y:470,t:"Groq LLM"},
+  "knowledge-mcp":{x:590,y:384,t:"knowledge-server"}, "llm":{x:836,y:470,t:"Groq LLM"}, "judge":{x:990,y:470,t:"Gemini judge"},
 };
 function el(tag, attrs, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
 function txt(parent, x, y, cls, s, anchor){ const t=el("text",{x,y,class:cls,"text-anchor":anchor||"middle"},parent); t.textContent=s; return t; }
@@ -224,7 +232,13 @@ async function play(){
     tick("<b>Explainer</b> — sends only the evidence to the LLM, then checks headings, PMIDs and the disclaimer.");
     chip("llm","active"); await packet("explainer-llm","evidence",BLUE,600); if(!alive()) return;
     await wait(500); if(!alive()) return; await packet("explainer-llm","draft",GREEN,600,true); if(!alive()) return; chip("llm","done");
-  } else { chip("llm","skip"); tick("<b>Explainer</b> — writes the report from the template (no LLM)."); await wait(900); if(!alive()) return; }
+    if (D.judge.ran){
+      tick("<b>Gemini judge</b> — checks every sentence of the draft against the evidence.");
+      chip("judge","active"); await packet("explainer-judge","draft",BLUE,600); if(!alive()) return;
+      await wait(500); if(!alive()) return; await packet("explainer-judge","checked",GREEN,600,true); if(!alive()) return;
+      chip("judge","done"); tick("<b>"+esc(D.judge.note)+"</b>"); await wait(1200); if(!alive()) return;
+    } else { chip("judge","skip"); }
+  } else { chip("llm","skip"); chip("judge","skip"); tick("<b>Explainer</b> — writes the report from the template (no LLM, so nothing for the Gemini judge to check)."); await wait(900); if(!alive()) return; }
   node("explainer","done"); badge("explainer",(D.explainer.llm?"LLM":"template")+" · "+D.explainer.cited+" ref"+(D.explainer.cited===1?"":"s")+" · grounded ✓");
   await wait(500); if(!alive()) return;
   const found = D.positives.length ? D.positives.join(", ") : "no finding above threshold";

@@ -161,3 +161,30 @@ def test_cast_key_names_every_agent_and_the_intro_assets_exist():
     root = Path(__file__).resolve().parent.parent
     assert (root / "app/static/intro.mp4").stat().st_size < 5_000_000          # small enough for git
     assert (root / "app/static/agents_cast.jpg").exists()
+
+
+def test_flow_shows_the_gemini_judge_only_when_it_checked_the_report():
+    from app.agent_flow import _judge_note, flow_data, flow_html
+    ran = _judge_note("Report written (LLM) — 2 reference(s) cited; Gemini judge: 9 sentence(s) checked, all supported")
+    assert ran == {"ran": True, "note": "Gemini judge: 9 sentence(s) checked, all supported"}
+    assert not _judge_note("Report written (template) — 1 reference(s) cited")["ran"]
+    assert not _judge_note("Report written (LLM) — 1 reference(s) cited; Gemini judge unavailable (APIError)")["ran"]
+    d = flow_data(G.run_sequential(G.example_inputs("agreement")))
+    assert d["judge"] == {"ran": False, "note": ""}                    # template report: nothing to check
+    assert "Gemini judge" in flow_html(d)
+
+
+def test_report_pdf_for_every_demo_case_even_without_image_files():
+    import json
+
+    import pytest
+    pytest.importorskip("reportlab")               # the 'contract' CI job installs only the contract deps
+    from app.report_pdf import report_pdf
+    root = Path(__file__).resolve().parent.parent
+    for case in ("agreement", "conflict_warning", "abstain"):
+        final = json.loads((root / "examples" / f"case_{case}.json").read_text())
+        pdf = report_pdf(final, {"Cardiomegaly": "Cardiomegaly"})
+        assert pdf.startswith(b"%PDF") and len(pdf) > 5_000
+    bare = json.loads((root / "examples" / "case_agreement.json").read_text())
+    bare.update(image_path="missing.png", fused=None, report_md="## Summary\n**Bold** and [link](https://pubmed.ncbi.nlm.nih.gov/1/) — “quotes” β")
+    assert report_pdf(bare).startswith(b"%PDF")
