@@ -161,3 +161,14 @@ def test_cast_key_names_every_agent_and_the_intro_assets_exist():
     root = Path(__file__).resolve().parent.parent
     assert (root / "app/static/intro.mp4").stat().st_size < 5_000_000          # small enough for git
     assert (root / "app/static/agents_cast.jpg").exists()
+
+
+def test_flow_shows_the_gemini_judge_only_when_it_checked_the_report():
+    from app.agent_flow import _judge_note, flow_data, flow_html
+    ran = _judge_note("Report written (LLM) — 2 reference(s) cited; Gemini judge: 9 sentence(s) checked, all supported")
+    assert ran == {"ran": True, "note": "Gemini judge: 9 sentence(s) checked, all supported"}
+    assert not _judge_note("Report written (template) — 1 reference(s) cited")["ran"]
+    assert not _judge_note("Report written (LLM) — 1 reference(s) cited; Gemini judge unavailable (APIError)")["ran"]
+    d = flow_data(G.run_sequential(G.example_inputs("agreement")))
+    assert d["judge"] == {"ran": False, "note": ""}                    # template report: nothing to check
+    assert "Gemini judge" in flow_html(d)

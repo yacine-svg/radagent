@@ -26,7 +26,7 @@ def test_empty_page_renders():
     assert not at.exception
     assert any("How it works" in m.value for m in at.markdown)
     assert len(at.get("video")) == 0                     # the cartoon plays only while a case is analysed
-    assert len(at.get("imgs")) >= 1                      # the "Meet the agents" lineup
+    assert any("Meet the agents" in m.value for m in at.markdown)   # the lineup + colour key
 
 
 @pytest.mark.parametrize("case", list(DEMO))
