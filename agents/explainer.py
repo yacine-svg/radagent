@@ -206,7 +206,7 @@ def _judge(state: dict, report: str, cited: list[str]) -> tuple[str, list[str], 
             return report, cited, note
         return new, list(dict.fromkeys(PMID_PATTERN.findall(new))), note
     except Exception as e:                               # noqa: BLE001 — the report stands without the judge
-        return report, cited, f"Gemini judge unavailable ({type(e).__name__})"
+        return report, cited, f"Gemini judge unavailable ({judge.why(e)})"
 
 
 def explainer(state: dict) -> dict:
