@@ -38,4 +38,5 @@ def test_demo_case_end_to_end(case):
     assert len(at.tabs) == 6
     assert "Second opinion (NIH model)" in [t.label for t in at.tabs]
     assert any(b.label == "Run the NIH model on this X-ray" for b in at.button)   # on demand, not auto-run
+    assert any(c.label == "Also run the NIH second opinion" and not c.value for c in at.checkbox)  # off by default
     assert any("matches data contract" in s.value for s in at.success)
