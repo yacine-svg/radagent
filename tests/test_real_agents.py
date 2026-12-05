@@ -147,3 +147,22 @@ def test_real_agents_langgraph(case):
     final = G.run(inputs(case))
     FinalState.model_validate(final)
     assert final["decision"] == EXPECTED[case]
+
+
+def test_empty_llm_answer_is_retried(monkeypatch):
+    calls = []
+
+    def analyze_text(text, model=None):
+        calls.append(text)
+        if len(calls) == 1:                            # Groq's occasional 400 json_validate_failed
+            return {"analyzed_text": text, "entities": [], "history_used": False,
+                    "suspected": {c: "absent" for c in CLASSES}, "error": "BadRequestError: json_validate_failed"}
+        return {"analyzed_text": text, "entities": [], "history_used": False,
+                "suspected": {c: "absent" for c in CLASSES}}
+    monkeypatch.setitem(sys.modules, "ml.text_nlp", fake_module("ml.text_nlp", analyze_text=analyze_text))
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")
+    monkeypatch.setattr("agents.real_agents.time.sleep", lambda s: None)
+    final = G.run_sequential(inputs("agreement"))
+    FinalState.model_validate(final)
+    assert len(calls) == 2 and not final["text_result"].get("error")
+    assert "text_failed" not in {r["code"] for r in final["reasons"]}
