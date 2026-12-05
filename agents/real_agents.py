@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import os
 import time
 
 from mcp import Client
@@ -55,8 +56,10 @@ def _placeholder_analysis(text: str) -> dict:
 def _analyze(text: str) -> tuple[dict, str]:
     if importlib.util.find_spec("ml.text_nlp") is None:
         return _placeholder_analysis(text), "placeholder analysis (ml/text_nlp.py not merged yet)"
+    if not os.environ.get("GROQ_API_KEY"):
+        return _placeholder_analysis(text), "placeholder analysis (GROQ_API_KEY not set)"
     from ml.text_nlp import analyze_text
-    return analyze_text(text), "LLM analysis"
+    return analyze_text(text), "LLM analysis (Groq)"
 
 
 @safe_node("text_agent", _text_failed)
