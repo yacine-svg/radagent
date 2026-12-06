@@ -22,6 +22,11 @@ from contracts import STATUS_TO_SIGNAL, TextResult
 from ml.labels import CLASSES
 
 DEFAULT_MODEL = "openai/gpt-oss-20b"          # Ahmed's default; GROQ_MODEL overrides it
+# gpt-oss models "think" before answering and the thinking counts against max_tokens: with too small a
+# budget (we had 600) a long indication used it all and Groq returned an EMPTY answer ->
+# 400 json_validate_failed. So: low reasoning effort + a 2048-token budget, and if Groq's JSON check
+# still fails, one more try without JSON mode, reading the JSON object out of the plain answer.
+MAX_TOKENS = 2048
 ENTITY_TYPES = ("symptom", "history", "finding")
 
 # What each class covers, for the LLM. Keys must match CLASSES; extra keys are ignored.
@@ -107,6 +112,31 @@ def _client():
     return Groq(api_key=os.environ["GROQ_API_KEY"])
 
 
+def _ask(client, model: str, analyzed: str, json_mode: bool) -> str:
+    kwargs = dict(model=model, temperature=0.0, max_tokens=MAX_TOKENS,
+                  messages=[{"role": "system", "content": _system_prompt()},
+                            {"role": "user", "content": f"Indication: {analyzed}"}])
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+    if "gpt-oss" in model:
+        kwargs["extra_body"] = {"reasoning_effort": "low"}              # fewer thinking tokens
+    return client.chat.completions.create(**kwargs).choices[0].message.content or ""
+
+
+def _parse(content: str) -> dict:
+    """The JSON object in the answer (plain-text answers may wrap it in prose or ``` fences)."""
+    content = (content or "").strip()
+    if not content:
+        raise ValueError("empty answer from the LLM")
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        start, end = content.find("{"), content.rfind("}")
+        if start == -1 or end <= start:
+            raise ValueError("no JSON object in the LLM answer") from None
+        return json.loads(content[start:end + 1])
+
+
 def analyze_text(text: str, model: str | None = None, client=None) -> dict:
     """Contract TextResult as a dict. Never raises: problems go into "error" (rule 6.1)."""
     analyzed = clean(text)
@@ -114,15 +144,13 @@ def analyze_text(text: str, model: str | None = None, client=None) -> dict:
         return _empty()
     try:
         client = client or _client()
-        response = client.chat.completions.create(
-            model=model or os.environ.get("GROQ_MODEL") or DEFAULT_MODEL,
-            messages=[{"role": "system", "content": _system_prompt()},
-                      {"role": "user", "content": f"Indication: {analyzed}"}],
-            temperature=0.0,
-            max_tokens=600,
-            response_format={"type": "json_object"},
-        )
-        raw = json.loads(response.choices[0].message.content)
+        model = model or os.environ.get("GROQ_MODEL") or DEFAULT_MODEL
+        try:
+            raw = _parse(_ask(client, model, analyzed, json_mode=True))
+        except Exception as e:                                           # noqa: BLE001
+            if "json_validate_failed" not in str(e) and not isinstance(e, ValueError):
+                raise
+            raw = _parse(_ask(client, model, analyzed, json_mode=False))  # one retry without JSON mode
         sus = raw.get("suspected", {}) if isinstance(raw, dict) else {}
         suspected = {c: sus.get(c) if sus.get(c) in STATUS_TO_SIGNAL else "absent" for c in CLASSES}
         result = {"analyzed_text": analyzed, "entities": _locate(raw.get("entities", []), analyzed),
